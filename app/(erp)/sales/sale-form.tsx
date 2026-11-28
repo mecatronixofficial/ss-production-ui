@@ -32,7 +32,10 @@ let lineSeq = 0;
 const newLine = (): Line => ({ key: ++lineSeq, stock: "", quantity: "", rate: "" });
 
 /** New sale, or a correction of one not yet dispatched (`sale`). Saving sends it to the warehouse to dispatch. */
-export function SaleForm({ sale }: { sale?: Sale }) {
+/** A stock line to sell, given from a warehouse's stock ("Sell" on finished fabric). */
+export type SalePreset = { warehouseId: string; line?: { category: string; itemCode: string; lotNo: string | null; unit: string } };
+
+export function SaleForm({ sale, preset }: { sale?: Sale; preset?: SalePreset }) {
   const router = useRouter();
   const context = useApiQuery<Context>("/sales/context");
   const { message, run, reject, busy } = useApiAction();
@@ -44,7 +47,7 @@ export function SaleForm({ sale }: { sale?: Sale }) {
     partyGst: sale?.partyGst ?? "",
     partyPhone: sale?.partyPhone ?? "",
     partyAddress: sale?.partyAddress ?? "",
-    warehouseId: sale?.warehouseId ?? "",
+    warehouseId: sale?.warehouseId ?? preset?.warehouseId ?? "",
     gstRate: sale ? String(Number(sale.gstRate)) : "5",
     vehicleNo: sale?.vehicleNo ?? "",
     driverName: sale?.driverName ?? "",
@@ -56,7 +59,11 @@ export function SaleForm({ sale }: { sale?: Sale }) {
   const set = (changes: Partial<typeof f>) => setF((current) => ({ ...current, ...changes }));
   const [added, setAdded] = useState<PickParty[]>([]);
   const [lines, setLines] = useState<Line[]>(() =>
-    sale ? sale.items.map((item) => ({ key: ++lineSeq, stock: stockKey(item), quantity: String(Number(item.quantity)), rate: String(Number(item.rate ?? 0)) })) : [newLine()],
+    sale
+      ? sale.items.map((item) => ({ key: ++lineSeq, stock: stockKey(item), quantity: String(Number(item.quantity)), rate: String(Number(item.rate ?? 0)) }))
+      : preset?.line
+        ? [{ ...newLine(), stock: stockKey(preset.line) }]
+        : [newLine()],
   );
   const stockQuery = useApiQuery<Balance[]>(f.warehouseId ? `/inventory/balances${qs({ warehouseId: f.warehouseId })}` : null);
   const stock = useMemo(() => (stockQuery.data ?? []).filter((row) => row.balanceKg > EMPTY), [stockQuery.data]);
@@ -198,8 +205,8 @@ export function SaleForm({ sale }: { sale?: Sale }) {
 
       <section className="item-details-section">
         <div className="grid gap-3 md:grid-cols-3">
-          <Field label="From warehouse *">
-            <select className="erp-input" value={f.warehouseId} onChange={(e) => { set({ warehouseId: e.target.value }); setLines([newLine()]); }}>
+          <Field label="From warehouse *" hint={preset ? "The warehouse this sale was started from" : undefined}>
+            <select className="erp-input" disabled={!!preset} value={f.warehouseId} onChange={(e) => { set({ warehouseId: e.target.value }); setLines([newLine()]); }}>
               <option value="">Select warehouse</option>
               {ctx.warehouses.map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
             </select>

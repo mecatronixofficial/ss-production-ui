@@ -14,6 +14,7 @@ import { ErrorState } from "@/components/page-state";
 import { BatchJourney, ItemSummary, RunsTable, SalesTable, type JourneyBatch, type JourneyRun, type JourneySale, type MovementTotal } from "./item-journey";
 import { YarnStorySection, type YarnStory } from "./yarn-story";
 import { ReceiveCheck } from "@/components/ui/receive-check";
+import { NextStepButton, nextStepOf } from "./next-step";
 
 type ItemDetails = {
   itemCode: string;
@@ -139,12 +140,22 @@ export function ItemDetailsView({ itemCode, currentWarehouseId, showPrices = tru
   const inStock = Object.entries(totals).map(([unit, value]) => quantity(value, unit)).join(" · ") || "Nothing";
   const holding = [...new Set(held.map((row) => row.warehouse?.code ?? "?"))];
   const negative = held.some((row) => row.balanceKg < -EMPTY);
+  /** Stock that can go on to its next step (knit, dye, compact or sell), the warehouse it was opened from first. */
+  const ready = data.stock
+    .filter((row) => row.balanceKg > EMPTY && row.unit.toUpperCase() === "KG" && nextStepOf(row.category))
+    .sort((a, b) => Number(b.warehouseId === currentWarehouseId) - Number(a.warehouseId === currentWarehouseId));
 
   return (
     <>
       <div className="item-details-header">
         <span className="warehouses-page-icon"><Boxes size={18} /></span>
         <div className="min-w-0 flex-1">
+          {ready.length > 0 && (
+            <div className="float-right ml-3 flex flex-wrap justify-end gap-2">
+              {/* One button for the stock here; per-warehouse buttons are in the stock table below. */}
+              <NextStepButton size="md" row={{ ...ready[0], itemCode: data.itemCode }} onStarted={() => void reload()} />
+            </div>
+          )}
           <h2 className="flex flex-wrap items-center gap-2 text-xl font-bold text-[#1b3c55]">
             <span className="font-mono">{data.itemCode}</span>
             {data.categories.map((category) => <Badge key={category} tone="info">{humanize(category)}</Badge>)}
@@ -198,7 +209,7 @@ export function ItemDetailsView({ itemCode, currentWarehouseId, showPrices = tru
         ) : (
           <div className="purchases-line-table overflow-x-auto rounded-xl border">
             <table className="w-full min-w-[560px] text-sm">
-              <thead><tr><th className="px-3 py-2">Warehouse</th><th className="px-3 py-2">Material</th><th className="px-3 py-2">Lot</th><th className="px-3 py-2 text-right">In</th><th className="px-3 py-2 text-right">Out</th><th className="px-3 py-2 text-right">Balance</th></tr></thead>
+              <thead><tr><th className="px-3 py-2">Warehouse</th><th className="px-3 py-2">Material</th><th className="px-3 py-2">Lot</th><th className="px-3 py-2 text-right">In</th><th className="px-3 py-2 text-right">Out</th><th className="px-3 py-2 text-right">Balance</th><th className="px-3 py-2"><span className="sr-only">Next step</span></th></tr></thead>
               <tbody>
                 {data.stock.map((row) => (
                   <tr key={`${row.warehouseId}|${row.category}|${row.lotNo}|${row.unit}`} className={cn(row.warehouseId === currentWarehouseId && "bg-emerald-50/60")}>
@@ -212,6 +223,7 @@ export function ItemDetailsView({ itemCode, currentWarehouseId, showPrices = tru
                     <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{quantity(row.quantityIn, row.unit)}</td>
                     <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{quantity(row.quantityOut, row.unit)}</td>
                     <td className={cn("whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums", row.balanceKg < -EMPTY ? "text-red-600" : "text-emerald-700")}>{quantity(row.balanceKg, row.unit)}</td>
+                    <td className="px-3 py-2 text-right"><NextStepButton row={{ ...row, itemCode: data.itemCode }} onStarted={() => void reload()} /></td>
                   </tr>
                 ))}
               </tbody>

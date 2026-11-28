@@ -20,7 +20,19 @@ import { dyesInLots, localDate, type FabricFlow, type FlowDirectory } from "./ty
 import { currentShift, shiftIndex, type KnitBoard, type Shift } from "../masters/machines/types";
 import { MachinePicker, machineAvailable, type MachinePick } from "./machine-picker";
 
-type Process = "knitting" | "dyeing" | "compacting";
+export type Process = "knitting" | "dyeing" | "compacting";
+/** A stock row to start from (e.g. from a warehouse): the process opens with it chosen. */
+export type StartFrom = {
+  process: Process;
+  itemCode?: string;
+  warehouseId?: string;
+  lotNo?: string | null;
+  category?: string;
+  /** Only this warehouse's stock, with no warehouse to choose. */
+  lockWarehouse?: boolean;
+  /** The process was already chosen (e.g. "Start knitting" in a warehouse): no process to pick. */
+  lockProcess?: boolean;
+};
 type Stock = { category: string; itemCode: string; itemName: string; lotNo?: string | null; warehouseId: string; unit: string; balanceKg: number };
 
 const PROCESSES: Array<{ key: Process; label: string; material: string; icon: typeof Factory; text: string }> = [
@@ -41,9 +53,18 @@ const newType = (): FabricType => ({ fabricType: "", fabricDiameter: "", fabricG
  * entered when the process is completed (knitting puts unused yarn back into stock then). Dyeing takes the colours:
  * each becomes a dyeing lot with its own code, and one colour alone takes all of the grey fabric.
  */
-export function StartDialog({ directory, flows, onClose, onStarted }: { directory: FlowDirectory; flows: FabricFlow[]; onClose: () => void; onStarted: (flow: FabricFlow) => void }) {
-  const [process, setProcess] = useState<Process>("knitting");
-  const [picked, setPicked] = useState("");
+export function StartDialog({ directory, flows, onClose, onStarted, knittingOnly = false, initial }: {
+  directory: FlowDirectory;
+  flows: FabricFlow[];
+  onClose: () => void;
+  onStarted: (flow: FabricFlow) => void;
+  /** From the Machines page: own-mill knitting only (yarn, fabric details, machines), no process or mill choice. */
+  knittingOnly?: boolean;
+  initial?: StartFrom;
+}) {
+  const [process, setProcess] = useState<Process>(initial?.process ?? "knitting");
+  const initialKey = initial?.itemCode && initial.warehouseId && initial.category ? [initial.itemCode, initial.warehouseId, initial.lotNo ?? "", initial.category].join("|") : "";
+  const [picked, setPicked] = useState(initialKey);
   const [millType, setMillType] = useState<"OWN" | "OTHER">("OWN");
   const [f, setF] = useState(() => ({ mill: "", startDate: entryDate(undefined, currentShift().date), expectedFinishDate: "", inwardNo: "", notes: "" }));
   const [startShift, setStartShift] = useState<Shift>(() => currentShift().shift);
@@ -69,7 +90,9 @@ export function StartDialog({ directory, flows, onClose, onStarted }: { director
   const flowByCode = new Map(flows.map((flow) => [flow.flowNo, flow]));
   // Own-mill grey fabric is in stock under its machine runs' codes (…-KT01-R1).
   const flowOf = (code: string) => flowByCode.get(code) ?? flowByCode.get(code.replace(/-R\d+$/, ""));
-  const usable = (row: Stock) => row.unit === "KG" && row.balanceKg > EMPTY && warehouseOf.get(row.warehouseId)?.active !== false;
+  // Opened from inside a warehouse: only its stock.
+  const lockedWarehouse = initial?.lockWarehouse ? initial.warehouseId : undefined;
+  const usable = (row: Stock) => row.unit === "KG" && row.balanceKg > EMPTY && warehouseOf.get(row.warehouseId)?.active !== false && (!lockedWarehouse || row.warehouseId === lockedWarehouse);
   // Grey / dyed fabric can start the next process only when its batch has finished the one before and not started this one.
   const stock: Record<Process, Stock[]> = {
     knitting: (yarn.data ?? []).filter(usable),
@@ -85,6 +108,24 @@ export function StartDialog({ directory, flows, onClose, onStarted }: { director
   const loaded: Record<Process, boolean> = { knitting: !!yarn.data, dyeing: !!grey.data, compacting: !!dyed.data };
   const meta = PROCESSES.find((p) => p.key === process)!;
   const chosen = stock[process].find((row) => keyOf(row) === picked);
+  /** Opened for a stock row that can't take this process now (not finished the step before, or already started). */
+  const notReady =
+    !!initial && !!initialKey && process === initial.process && picked === initialKey && loaded[process] && !chosen
+      ? process === "knitting"
+        ? `${initial.itemCode} has no yarn in stock to knit here.`
+        : process === "dyeing"
+          ? `${initial.itemCode} can't go to dyeing yet: its knitting must be finished first, and it must not already be in dyeing lots.`
+          : `${initial.itemCode} can't go to compacting yet: its dyeing must be finished first, and it must not already be in compacting.`
+      : "";
+  /** Opened for one process (Machines, or a warehouse's next-step button): no process choice in the window. */
+  const singleProcess = knittingOnly || !!initial?.lockProcess;
+  const lockedWarehouseCode = lockedWarehouse ? warehouseOf.get(lockedWarehouse)?.code : undefined;
+  const title = knittingOnly ? "Start knitting" : singleProcess ? `Start ${process}${lockedWarehouseCode ? ` · ${lockedWarehouseCode}` : ""}` : "Start a process";
+  const description = knittingOnly
+    ? "Choose the yarn from a warehouse, the fabric to make and the free machines. It shows on the Production page as a knitting batch."
+    : singleProcess
+      ? `Choose the ${meta.material}${lockedWarehouseCode ? ` in ${lockedWarehouseCode}` : ""}${process === "knitting" ? ", the fabric to make and where it is knitted" : process === "dyeing" ? ", the colours and the dyeing mill" : " and the compacting mill"}. It shows on the Production page as a batch; what was used is entered when it finishes.`
+      : "Choose the process, the material and who does it. How much was used and what it cost are entered when the process is completed.";
   const knitting = process === "knitting";
   const needsMill = !knitting || millType === "OTHER";
   const ownKnitting = knitting && millType === "OWN";
@@ -207,15 +248,16 @@ export function StartDialog({ directory, flows, onClose, onStarted }: { director
         <Dialog.Content className={cn("users-dialog production-page production-modal start-dialog", `is-${process}`)} aria-describedby="start-dialog-caption" onEscapeKeyDown={keepDialogForOpenDropdown}>
           <div className="users-dialog__head">
             <div className="min-w-0">
-              <Dialog.Title className="text-base font-bold text-[#123f35]">Start a process</Dialog.Title>
-              <Dialog.Description id="start-dialog-caption" className="text-xs text-gray-500">Choose the process, the material and who does it. How much was used and what it cost are entered when the process is completed.</Dialog.Description>
+              <Dialog.Title className="text-base font-bold text-[#123f35]">{title}</Dialog.Title>
+              <Dialog.Description id="start-dialog-caption" className="text-xs text-gray-500">{description}</Dialog.Description>
             </div>
             <Dialog.Close className="users-dialog__close" aria-label="Close" disabled={busy}><X size={16} /></Dialog.Close>
           </div>
           <form ref={bodyRef} className="users-dialog__body" onSubmit={(e) => { e.preventDefault(); void start(); }}>
             {error && <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"><AlertTriangle size={17} />{error}</div>}
+            {notReady && <div role="status" className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><AlertTriangle size={17} />{notReady} {stock[process].length ? "Choose another below." : `Nothing else${lockedWarehouseCode ? ` in ${lockedWarehouseCode}` : ""} can go to ${process} now.`}</div>}
 
-            <div className="start-dialog__processes" role="radiogroup" aria-label="Process">
+            {!singleProcess && <div className="start-dialog__processes" role="radiogroup" aria-label="Process">
               {PROCESSES.map(({ key, label, icon: Icon, text }) => (
                 <button
                   key={key}
@@ -238,11 +280,11 @@ export function StartDialog({ directory, flows, onClose, onStarted }: { director
                   </span>
                 </button>
               ))}
-            </div>
+            </div>}
 
             <section className="production-field-section">
               <SectionHeading icon={meta.icon} title={`1 · ${meta.material[0].toUpperCase()}${meta.material.slice(1)} from stock`} caption={chosen ? (process === "dyeing" ? `${kg(chosen.balanceKg)} of ${chosen.itemCode} to dye in one colour or several` : knitting ? `${kg(chosen.balanceKg)} of ${chosen.itemCode} goes to knitting` : `All ${kg(chosen.balanceKg)} of ${chosen.itemCode} goes to ${process}`) : `Pick the ${meta.material} to ${process}`} />
-              <StockPicker rows={stock[process]} warehouses={warehouses} material={meta.material} loading={!loaded[process]} selectedKey={picked} keyOf={keyOf} onSelect={(row) => setPicked(row ? keyOf(row) : "")} />
+              <StockPicker fixedWarehouseId={lockedWarehouse} rows={stock[process]} warehouses={warehouses} material={meta.material} loading={!loaded[process]} selectedKey={picked} keyOf={keyOf} onSelect={(row) => setPicked(row ? keyOf(row) : "")} />
               {knitting && chosen && (
                 <div className="knit-plan">
                   <p className="text-xs text-gray-700">
@@ -264,7 +306,7 @@ export function StartDialog({ directory, flows, onClose, onStarted }: { director
 
             <section className="production-field-section">
               <SectionHeading icon={Building2} title={`2 · ${meta.label} details`} caption={knitting ? "Where it is knitted and the fabric to make" : `Who ${process === "dyeing" ? "dyes" : "compacts"} it and when`} />
-              {knitting && (
+              {knitting && !knittingOnly && (
                 <div className="mb-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Knitting mill">
                   {([
                     ["OWN", "Own mill", "Choose free machines below and start knitting", Factory],
