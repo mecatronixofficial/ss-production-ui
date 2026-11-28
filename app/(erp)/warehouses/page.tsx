@@ -37,6 +37,7 @@ import { YarnAtKnitting } from "./yarn-at-knitting";
 import { ReceiveFabricDialog, type IncomingFabric } from "./receive-fabric-dialog";
 import { DispatchDialog } from "./dispatch-dialog";
 import { ActionCenter } from "./action-center";
+import { TopStepButton } from "./next-step";
 import { WarehousePicker } from "./warehouse-picker";
 import { BILL_SHORT, StockBillDialog, type StockBillKind } from "@/components/stock-bill";
 import { ShareMenu } from "@/components/share-menu";
@@ -49,18 +50,15 @@ const GODOWN_CATEGORIES: StockCategory[] = ["YARN", "GREY_FABRIC", "DYED_FABRIC"
 /** Every material a warehouse can hold, in tab order. Only yarn and fabric take manual entries; the rest come from purchases. */
 const ALL_CATEGORIES: StockCategory[] = [...GODOWN_CATEGORIES, "RAW_MATERIAL", "CHEMICAL", "PACKING"];
 const isGodownCategory = (category: string) => GODOWN_CATEGORIES.includes(category as StockCategory);
-/** Net stock per unit as text, e.g. "1,200.000 KG · 40.000 CONE". */
-const totalsText = (rows: Array<{ unit: string; balanceKg: number }>) => {
-  const totals: Record<string, number> = {};
-  for (const row of rows) totals[row.unit] = (totals[row.unit] ?? 0) + row.balanceKg;
-  return stockText({ totals }) === "Empty" ? "0.000 KG" : stockText({ totals });
-};
-/** Sum of one quantity per unit, as text: "120.000 KG · 40.000 CONE" ("0.000 KG" when there is nothing). */
+/** Sum of one quantity per unit, as text: "120.000 KG · 40.000 CONE" ("0.000 KG" when there is nothing). KG and cones are never added together. */
 const unitTotalsText = <T extends { unit: string }>(rows: T[], pick: (row: T) => number) => {
   const totals: Record<string, number> = {};
   for (const row of rows) totals[row.unit] = (totals[row.unit] ?? 0) + pick(row);
-  return stockText({ totals }) === "Empty" ? "0.000 KG" : stockText({ totals });
+  const text = stockText({ totals });
+  return text === "Empty" ? "0.000 KG" : text;
 };
+/** Net stock per unit as text, e.g. "1,200.000 KG · 40.000 CONE". */
+const totalsText = (rows: Array<{ unit: string; balanceKg: number }>) => unitTotalsText(rows, (row) => row.balanceKg);
 /** Each material's icon and colour (the tiles, the stock mix bar and its legend). */
 const MATERIAL: Record<StockCategory, { icon: LucideIcon; color: string }> = {
   YARN: { icon: Boxes, color: MATERIAL_COLORS.YARN },
@@ -81,8 +79,8 @@ const daysSince = (value?: string | null) => {
   now.setHours(0, 0, 0, 0);
   return Math.max(0, Math.round((now.getTime() - from.getTime()) / 86_400_000));
 };
-/** A timestamp as a day on this computer's calendar (IST), not UTC's. */
-const dayOf = (value: string) => {
+/** A timestamp as a local `YYYY-MM-DD` day on this computer's calendar (IST), not UTC's; also the value of a date input. */
+const dayOf = (value: string | Date) => {
   const d = new Date(value);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
@@ -204,11 +202,16 @@ const decimals = (value: string) => (value.split(".")[1] ?? "").length;
 
 type EntryMode = { kind: "create"; preset?: Partial<EntryForm> } | { kind: "edit"; txn: Txn };
 
-/** Local `YYYY-MM-DD` for a date input. */
-const dateInput = (value: string | Date) => {
-  const d = new Date(value);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+const dateInput = dayOf;
+
+/** Friendly name of a movement type ("Issued to production"), falling back to the code humanised. */
+const TXN_LABEL: Record<string, string> = Object.fromEntries(
+  [...ENTRY_TYPES.IN, ...ENTRY_TYPES.OUT].filter((type) => type.value !== "ADJUSTMENT").map((type) => [type.value, type.label]),
+);
+const txnLabel = (txnType: string) => TXN_LABEL[txnType] ?? humanize(txnType);
+
+/** Most sales the Sold view loads at once (the API's limit). */
+const SOLD_LIMIT = 500;
 
 const referenceLabel = (t: Txn) => (t.referenceType === GODOWN_ENTRY ? `Godown entry · ${t.referenceId}` : humanize(t.referenceType));
 
@@ -223,7 +226,7 @@ function ItemCodeLink({ code, warehouseId }: { code: string; warehouseId: string
 
 function Tabs<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
   return (
-    <div className="flex rounded-xl border border-gray-200 bg-white p-1" role="tablist" aria-label={label}>
+    <div className="flex max-w-full overflow-x-auto rounded-xl border border-gray-200 bg-white p-1" role="tablist" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -232,7 +235,7 @@ function Tabs<T extends string>({ label, value, options, onChange }: { label: st
           aria-selected={value === option.value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "rounded-lg px-3 py-1.5 text-xs font-semibold",
+            "shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold",
             value === option.value ? "bg-primary text-white" : "text-gray-600 hover:bg-gray-50",
           )}
         >
@@ -535,6 +538,8 @@ function Warehouses() {
   const category = categoryParam && ALL_CATEGORIES.includes(categoryParam) ? categoryParam : "YARN";
   const viewParam = params.get("view");
   const view: View = viewParam === "history" || viewParam === "sold" || viewParam === "bills" ? viewParam : "stock";
+  /** Stock and Entries are shown one material at a time; Sold and Challans cover every material. */
+  const byMaterial = view === "stock" || view === "history";
   const itemCode = params.get("itemCode") ?? "";
   const lotNo = params.get("lotNo") ?? "";
   const warehouseParam = params.get("warehouse") ?? "";
@@ -584,6 +589,15 @@ function Warehouses() {
     setParams({ warehouse: fallback });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setParams is recreated each render; the inputs above decide.
   }, [warehouseList, showAll, selectedWarehouse]);
+  // Another warehouse: its own search and quick filters start fresh.
+  useEffect(() => {
+    setFilter("");
+    setOnlyNegative(false);
+    setOnlyIdle(false);
+    setUnbilledOnly(false);
+  }, [warehouseId]);
+  // Another view: the search box (whose meaning differs per view) starts empty.
+  useEffect(() => setFilter(""), [view]);
   useEffect(() => {
     if (!warehouseId) return;
     try {
@@ -631,6 +645,16 @@ function Warehouses() {
     () => sortRows(soldLines, sort, (l) => ({ date: l.dispatchedAt, name: l.itemName, code: l.itemCode })),
     [soldLines, sort],
   );
+  // The Sold tiles: how many sales and parties, the value, and the most recent dispatch (whatever order the API sent).
+  const soldSummary = useMemo(
+    () => ({
+      sales: new Set(soldLines.map((l) => l.saleId)).size,
+      parties: new Set(soldLines.map((l) => l.partyName)).size,
+      value: soldLines.reduce((sum, l) => sum + (l.amount ?? 0), 0),
+      last: soldLines.reduce<SoldLine | null>((latest, l) => (!latest || l.dispatchedAt > latest.dispatchedAt ? l : latest), null),
+    }),
+    [soldLines],
+  );
   const visibleBills = useMemo(
     () => sortRows(bills.data?.bills ?? [], sort, (b) => ({ date: b.createdAt, name: b.partyName ?? b.source.label, code: b.billNo })),
     [bills.data, sort],
@@ -663,7 +687,7 @@ function Warehouses() {
           category: value,
           total: totalsText(rows),
           negative: rows.some((row) => row.balanceKg < -EMPTY),
-          items: rows.filter((row) => Math.abs(row.balanceKg) > EMPTY).length,
+          items: rows.filter((row) => row.balanceKg > EMPTY).length,
           kg: heldKg(rows),
           idle: rows.filter((row) => row.balanceKg > EMPTY && (daysSince(row.lastMovedAt) ?? 0) > IDLE_DAYS).length,
         };
@@ -764,7 +788,8 @@ function Warehouses() {
   const chooseCategory = (value: StockCategory) => {
     setOnlyNegative(false);
     setOnlyIdle(false);
-    setParams({ category: value, itemCode: "", lotNo: "" });
+    // Sold and Challans cover every material, so a material tile opens its stock instead.
+    setParams({ category: value, itemCode: "", lotNo: "", ...(view === "sold" || view === "bills" ? { view: "" } : {}) });
   };
   /** Shows the items below zero, in the material of the first one if the current material has none. */
   const showNegatives = () => {
@@ -790,13 +815,31 @@ function Warehouses() {
         ["Dispatched", "Bill no", "Sold to", "Party type", "Item code", "Item name", "Material", "Lot", "Quantity", "Unit", "Vehicle", ...(canManageWarehouses ? ["Amount"] : [])],
         visibleSold.map((l) => [dayOf(l.dispatchedAt), l.saleNo, l.partyName, PARTY_LABEL[l.partyType], l.itemCode, l.itemName, humanize(l.category), l.lotNo, l.quantity.toFixed(3), l.unit, l.vehicleNo, ...(canManageWarehouses ? [l.amount?.toFixed(2)] : [])]),
       );
+    } else if (view === "bills") {
+      downloadCsv(
+        `challans-${selectedWarehouse?.code ?? "warehouse"}-${todayInput()}.csv`,
+        ["Date", "Challan no", "Type", "Source", "Party", "Vehicle", "Items", "Lines", "Quantity", "Status", "Cancel reason"],
+        visibleBills.map((b) => [
+          formatDateTime(b.createdAt),
+          b.billNo,
+          BILL_SHORT[b.kind],
+          b.source.label,
+          b.partyName ?? "",
+          b.vehicleNo ?? "",
+          b.items.join(", "),
+          b.lines,
+          Object.entries(b.totals).map(([unit, value]) => unitQty(value, unit)).join(" · "),
+          b.cancelledAt ? "Cancelled" : "Issued",
+          b.cancelReason ?? "",
+        ]),
+      );
     } else {
       downloadCsv(
         `entries-${stamp}.csv`,
         ["Date", "Type", "Item code", "Item name", "Lot", "In", "Out", "Unit", "Reference", "Notes"],
         visibleHistory.map((t) => [
           formatDateTime(t.createdAt),
-          humanize(t.txnType),
+          txnLabel(t.txnType),
           t.itemCode,
           t.itemName,
           t.lotNo ?? "",
@@ -958,7 +1001,7 @@ function Warehouses() {
         header: "Type",
         accessorKey: "txnType",
         cell: ({ row }) => (
-          <Badge tone={toNumber(row.original.quantityIn) > 0 ? "success" : "warning"}>{humanize(row.original.txnType)}</Badge>
+          <Badge tone={toNumber(row.original.quantityIn) > 0 ? "success" : "warning"}>{txnLabel(row.original.txnType)}</Badge>
         ),
       },
       {
@@ -1287,7 +1330,7 @@ function Warehouses() {
         </div>
         <div className="wh-hero__stats">
           <div><p>In stock</p><strong>{balances.data ? totalsText(stockRows) : "…"}</strong></div>
-          <div><p>Items in stock</p><strong>{balances.data ? stockRows.filter((row) => Math.abs(row.balanceKg) > EMPTY).length : "…"}</strong></div>
+          <div><p>Items in stock</p><strong>{balances.data ? stockRows.filter((row) => row.balanceKg > EMPTY).length : "…"}</strong></div>
           <div><p>Waiting here</p><strong>{outgoingSales.length + incomingPos.length + incomingFabricRows.length}</strong></div>
           <div className={cn(negatives.length > 0 && "is-alert")}><p>Below zero</p><strong>{balances.data ? negatives.length : "…"}</strong></div>
         </div>
@@ -1313,7 +1356,8 @@ function Warehouses() {
       </header>
 
       <div className="wh-toolbar">
-        {view !== "sold" && (
+        {/* Sold and Challans list every material, so the material tabs only show on Stock and Entries. */}
+        {byMaterial && (
           <Tabs
             label="Material"
             value={category}
@@ -1333,6 +1377,7 @@ function Warehouses() {
           onChange={(value) => setParams({ view: value === "stock" ? "" : value, itemCode: "", lotNo: "" })}
         />
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {byMaterial && <TopStepButton category={category} warehouseId={selectedWarehouse.id} onStarted={stockChanged} />}
           <Button variant="outline" asChild>
             <Link href={`/warehouses/${selectedWarehouse.id}`}><Eye size={15} /> Full details</Link>
           </Button>
@@ -1353,7 +1398,7 @@ function Warehouses() {
             <>
               {humanize(category)} received and issued, newest first.
               {canEdit && " Use Edit or Delete on a row to fix a wrong entry."}
-              {canManageWarehouses ? " Issue a received or export bill for every movement." : " Admins issue a bill for every movement."}
+              {" Each movement gets its received or export challan automatically."}
             </>
           ) : (
             view === "sold" ? (
@@ -1511,8 +1556,8 @@ function Warehouses() {
           <Button
             size="sm"
             variant="outline"
-            disabled={view === "stock" ? visibleStock.length === 0 : view === "sold" ? visibleSold.length === 0 : view === "history" ? visibleHistory.length === 0 : true}
-            title={view === "stock" ? "Download the stock shown" : view === "sold" ? "Download the sold items shown" : "Download the entries shown"}
+            disabled={(view === "stock" ? visibleStock : view === "sold" ? visibleSold : view === "bills" ? visibleBills : visibleHistory).length === 0}
+            title={view === "stock" ? "Download the stock shown" : view === "sold" ? "Download the sold items shown" : view === "bills" ? "Download the challans shown" : "Download the entries shown"}
             onClick={exportView}
           >
             <Download size={14} /> Export CSV
@@ -1578,10 +1623,10 @@ function Warehouses() {
             <div className="grid gap-2.5 sm:grid-cols-3">
               {[
                 { label: "Sold", value: unitTotalsText(soldLines, (l) => l.quantity), note: `${soldLines.length} line${soldLines.length === 1 ? "" : "s"}${from || to ? " in these dates" : ""}` },
-                { label: "Sales", value: String(new Set(soldLines.map((l) => l.saleId)).size), note: `to ${new Set(soldLines.map((l) => l.partyName)).size} part${new Set(soldLines.map((l) => l.partyName)).size === 1 ? "y" : "ies"}` },
+                { label: "Sales", value: String(soldSummary.sales), note: `to ${soldSummary.parties} part${soldSummary.parties === 1 ? "y" : "ies"}` },
                 canManageWarehouses
-                  ? { label: "Value (before GST)", value: money(soldLines.reduce((sum, l) => sum + (l.amount ?? 0), 0)), note: "Of what was loaded" }
-                  : { label: "Last sold", value: soldLines[0] ? formatDate(soldLines[0].dispatchedAt) : "—", note: soldLines[0]?.partyName ?? "Nothing sold yet" },
+                  ? { label: "Value (before GST)", value: money(soldSummary.value), note: "Of what was loaded" }
+                  : { label: "Last sold", value: soldSummary.last ? formatDate(soldSummary.last.dispatchedAt) : "—", note: soldSummary.last?.partyName ?? "Nothing sold yet" },
               ].map((tile) => (
                 <div key={tile.label} className="wh-tile" data-material="DYED_FABRIC">
                   <span className="wh-tile__icon"><ArrowUpRight size={16} /></span>
@@ -1593,8 +1638,8 @@ function Warehouses() {
                 </div>
               ))}
             </div>
-            {(sold.data?.length ?? 0) >= 500 && (
-              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">Showing the latest 500 sales only. Choose a From / To date to see older ones.</p>
+            {(sold.data?.length ?? 0) >= SOLD_LIMIT && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">Showing the latest {SOLD_LIMIT} sales only. Choose a From / To date to see older ones.</p>
             )}
             <DataTable
               data={visibleSold}

@@ -250,7 +250,14 @@ export function defaultEntryDay(runs: KnitRun[], now = new Date()) {
   return runs.some((run) => runOnDay(run, last) && !dayOf(run, last)) ? last : currentShift(now).date;
 }
 
-type DayLine = { kg: string; rolls: string; yarn: string; notes: string };
+/** One machine's day: the Day and Night shifts' KG and rolls, the yarn used and a note. */
+type DayLine = { dayKg: string; dayRolls: string; nightKg: string; nightRolls: string; yarn: string; notes: string };
+const BLANK_LINE: DayLine = { dayKg: "", dayRolls: "", nightKg: "", nightRolls: "", yarn: "", notes: "" };
+/** A line counts as entered once either shift has KG; the blank shift then counts as 0. */
+const lineEntered = (line: DayLine | undefined) => !!line && (line.dayKg !== "" || line.nightKg !== "");
+const lineKg = (line: DayLine) => Math.round(((line.dayKg === "" ? 0 : num(line.dayKg)) + (line.nightKg === "" ? 0 : num(line.nightKg))) * 1000) / 1000;
+const lineRolls = (line: DayLine) => (line.dayRolls === "" ? 0 : num(line.dayRolls)) + (line.nightRolls === "" ? 0 : num(line.nightRolls));
+const shiftNumber = (value: string) => (value === "" ? 0 : num(value));
 
 /**
  * The day-end entry: for one production day (Day 9 AM – 9 PM and the Night after it), each machine's fabric KG and
@@ -290,8 +297,16 @@ export function DayEntryDialog({
         return [
           run.id,
           saved
-            ? { kg: String(saved.outputKg), rolls: String(saved.rollCount), yarn: saved.yarnUsedKg !== null && saved.yarnUsedKg !== undefined ? String(saved.yarnUsedKg) : "", notes: saved.notes ?? "" }
-            : { kg: "", rolls: "", yarn: "", notes: "" },
+            ? {
+                // A day entered before shifts were split shows as a whole day until it is entered again by shift.
+                dayKg: saved.dayKg !== null && saved.dayKg !== undefined ? String(saved.dayKg) : "",
+                dayRolls: saved.dayRolls !== null && saved.dayRolls !== undefined ? String(saved.dayRolls) : "",
+                nightKg: saved.nightKg !== null && saved.nightKg !== undefined ? String(saved.nightKg) : "",
+                nightRolls: saved.nightRolls !== null && saved.nightRolls !== undefined ? String(saved.nightRolls) : "",
+                yarn: saved.yarnUsedKg !== null && saved.yarnUsedKg !== undefined ? String(saved.yarnUsedKg) : "",
+                notes: saved.notes ?? "",
+              }
+            : BLANK_LINE,
         ];
       }),
     );
@@ -307,7 +322,7 @@ export function DayEntryDialog({
     setLines(linesFor(day));
   };
   const setLine = (id: string, changes: Partial<DayLine>) => setLines((current) => ({ ...current, [id]: { ...current[id], ...changes } }));
-  const entered = rows.filter((run) => lines[run.id]?.kg !== "");
+  const entered = rows.filter((run) => lineEntered(lines[run.id]));
   // Only new or corrected days are sent; a day saved as it is stays untouched in stock.
   const changed = entered.filter((run) => {
     const day = dayOf(run, date);
@@ -316,25 +331,35 @@ export function DayEntryDialog({
     const yarnNow = line.yarn.trim() === "" ? null : num(line.yarn);
     return (
       !day ||
-      Math.abs(num(line.kg) - day.outputKg) > EMPTY ||
-      num(line.rolls) !== day.rollCount ||
+      day.dayKg === null || day.dayKg === undefined ||
+      Math.abs(shiftNumber(line.dayKg) - (day.dayKg ?? 0)) > EMPTY ||
+      Math.abs(shiftNumber(line.nightKg) - (day.nightKg ?? 0)) > EMPTY ||
+      shiftNumber(line.dayRolls) !== (day.dayRolls ?? 0) ||
+      shiftNumber(line.nightRolls) !== (day.nightRolls ?? 0) ||
       (yarnBefore === null) !== (yarnNow === null) ||
       (yarnBefore !== null && yarnNow !== null && Math.abs(yarnBefore - yarnNow) > EMPTY) ||
       line.notes.trim() !== (day.notes ?? "") ||
       day.warehouse.id !== warehouseId
     );
   });
-  const totalKg = entered.reduce((sum, run) => sum + num(lines[run.id].kg), 0);
-  const totalRolls = entered.reduce((sum, run) => sum + num(lines[run.id].rolls), 0);
+  const totalKg = entered.reduce((sum, run) => sum + lineKg(lines[run.id]), 0);
+  const totalRolls = entered.reduce((sum, run) => sum + lineRolls(lines[run.id]), 0);
+  const dayTotal = entered.reduce((sum, run) => sum + shiftNumber(lines[run.id].dayKg), 0);
+  const nightTotal = entered.reduce((sum, run) => sum + shiftNumber(lines[run.id].nightKg), 0);
   // Yarn used: as entered, else as much as the fabric weighs.
-  const totalYarn = entered.reduce((sum, run) => sum + (lines[run.id].yarn.trim() === "" ? num(lines[run.id].kg) : num(lines[run.id].yarn)), 0);
+  const totalYarn = entered.reduce((sum, run) => sum + (lines[run.id].yarn.trim() === "" ? lineKg(lines[run.id]) : num(lines[run.id].yarn)), 0);
   const recorded = rows.filter((run) => dayOf(run, date)).length;
 
   const save = async () => {
     setError("");
     if (date > now.date) return setError("That production day is still to come.");
     if (!warehouseId) return setError("Choose the warehouse the fabric goes into.");
-    const problem = rows.map((run) => productionProblem(lines[run.id]?.kg ?? "", lines[run.id]?.rolls ?? "", run.machine.code)).find(Boolean);
+    const problem = rows
+      .flatMap((run) => [
+        productionProblem(lines[run.id]?.dayKg ?? "", lines[run.id]?.dayRolls ?? "", `${run.machine.code} Day`),
+        productionProblem(lines[run.id]?.nightKg ?? "", lines[run.id]?.nightRolls ?? "", `${run.machine.code} Night`),
+      ])
+      .find(Boolean);
     if (problem) return setError(problem);
     if (!entered.length) return setError("Enter the KG for at least one machine.");
     if (!changed.length) return setError("Nothing changed for this day.");
@@ -347,8 +372,12 @@ export function DayEntryDialog({
           warehouseId,
           entries: changed.map((run) => ({
             runId: run.id,
-            outputKg: Math.round(num(lines[run.id].kg) * 1000) / 1000,
-            rollCount: num(lines[run.id].rolls),
+            outputKg: lineKg(lines[run.id]),
+            rollCount: lineRolls(lines[run.id]),
+            dayKg: Math.round(shiftNumber(lines[run.id].dayKg) * 1000) / 1000,
+            dayRolls: shiftNumber(lines[run.id].dayRolls),
+            nightKg: Math.round(shiftNumber(lines[run.id].nightKg) * 1000) / 1000,
+            nightRolls: shiftNumber(lines[run.id].nightRolls),
             yarnUsedKg: lines[run.id].yarn.trim() === "" ? undefined : Math.round(num(lines[run.id].yarn) * 1000) / 1000,
             notes: lines[run.id].notes.trim() || undefined,
           })),
@@ -375,7 +404,7 @@ export function DayEntryDialog({
       footer={
         <>
           <p className="mr-auto text-sm">
-            <strong>{kg(totalKg)}</strong> · {totalRolls} roll{totalRolls === 1 ? "" : "s"} · yarn {kg(totalYarn)} <span className="text-gray-500">from {entered.length} machine{entered.length === 1 ? "" : "s"}</span>
+            <strong>{kg(totalKg)}</strong> <span className="text-gray-500">(Day {kg(dayTotal)} + Night {kg(nightTotal)})</span> · {totalRolls} roll{totalRolls === 1 ? "" : "s"} · yarn {kg(totalYarn)} <span className="text-gray-500">from {entered.length} machine{entered.length === 1 ? "" : "s"}</span>
           </p>
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
           <Button type="submit" className="knit-btn" disabled={busy || !rows.length}>{busy ? "Saving…" : "Save day"}</Button>
@@ -404,25 +433,32 @@ export function DayEntryDialog({
         <>
           {recorded > 0 && <p className="knit-alert is-ok">{recorded} of {rows.length} machine{rows.length === 1 ? "" : "s"} already entered for this day; changing a figure replaces it.</p>}
           <div className="overflow-x-auto rounded-xl border">
-            <table className="knit-table w-full min-w-[720px] text-sm">
-              <thead><tr><th>Machine</th><th>Run · task</th><th className="w-32">Fabric KG</th><th className="w-20">Rolls</th><th className="w-32" title="The yarn the machine used today">Yarn used KG</th><th>Note</th></tr></thead>
+            <table className="knit-table w-full min-w-[980px] text-sm">
+              <thead>
+                <tr><th rowSpan={2}>Machine</th><th rowSpan={2}>Run · task</th><th colSpan={2} className="text-center">Day · 9 AM – 9 PM</th><th colSpan={2} className="text-center">Night · 9 PM – 9 AM</th><th rowSpan={2} className="w-24 text-right">Day total</th><th rowSpan={2} className="w-32" title="The yarn the machine used today">Yarn used KG</th><th rowSpan={2}>Note</th></tr>
+                <tr><th className="w-28">KG</th><th className="w-20">Rolls</th><th className="w-28">KG</th><th className="w-20">Rolls</th></tr>
+              </thead>
               <tbody>
                 {rows.map((run) => {
-                  const line = lines[run.id] ?? { kg: "", rolls: "", yarn: "", notes: "" };
+                  const line = lines[run.id] ?? BLANK_LINE;
                   const saved = dayOf(run, date);
+                  const wholeDay = saved && (saved.dayKg === null || saved.dayKg === undefined);
                   return (
                     <tr key={run.id}>
                       <td>
                         <span className="font-mono font-extrabold text-[#0f2a24]">{run.machine.code}</span>
-                        {saved ? <span className="block text-[11px] font-semibold text-emerald-700">Entered</span> : <span className="block text-[11px] text-gray-400">Not entered</span>}
+                        {wholeDay ? <span className="block text-[11px] font-semibold text-amber-700" title="Entered before Day / Night were split. Enter both shifts to replace it.">Whole day: {kg(saved.outputKg)}</span> : saved ? <span className="block text-[11px] font-semibold text-emerald-700">Entered</span> : <span className="block text-[11px] text-gray-400">Not entered</span>}
                       </td>
                       <td>
                         <span className="knit-code">{run.runNo}</span>
                         <span className="block text-xs text-gray-500">{run.fabricType ?? "Fabric"}{run.avgPerDayKg ? ` · about ${kg(run.avgPerDayKg)} a day` : ""}</span>
                       </td>
-                      <td><WeightInput compact aria-label={`Fabric KG on ${run.machine.code}`} value={line.kg} onValueChange={(value) => setLine(run.id, { kg: value })} /></td>
-                      <td><Input type="number" min="0" step="1" inputMode="numeric" aria-label={`Rolls on ${run.machine.code}`} value={line.rolls} onChange={(e) => setLine(run.id, { rolls: e.target.value })} /></td>
-                      <td><WeightInput compact aria-label={`Yarn used on ${run.machine.code}`} placeholder={line.kg || "KG"} value={line.yarn} onValueChange={(value) => setLine(run.id, { yarn: value })} /></td>
+                      <td><WeightInput compact aria-label={`Day shift KG on ${run.machine.code}`} value={line.dayKg} onValueChange={(value) => setLine(run.id, { dayKg: value })} /></td>
+                      <td><Input type="number" min="0" step="1" inputMode="numeric" aria-label={`Day shift rolls on ${run.machine.code}`} value={line.dayRolls} onChange={(e) => setLine(run.id, { dayRolls: e.target.value })} /></td>
+                      <td><WeightInput compact aria-label={`Night shift KG on ${run.machine.code}`} value={line.nightKg} onValueChange={(value) => setLine(run.id, { nightKg: value })} /></td>
+                      <td><Input type="number" min="0" step="1" inputMode="numeric" aria-label={`Night shift rolls on ${run.machine.code}`} value={line.nightRolls} onChange={(e) => setLine(run.id, { nightRolls: e.target.value })} /></td>
+                      <td className="text-right font-bold tabular-nums">{lineEntered(line) ? kg(lineKg(line)) : "—"}</td>
+                      <td><WeightInput compact aria-label={`Yarn used on ${run.machine.code}`} placeholder={lineEntered(line) ? String(lineKg(line)) : "KG"} value={line.yarn} onValueChange={(value) => setLine(run.id, { yarn: value })} /></td>
                       <td><Input value={line.notes} maxLength={500} aria-label={`Note for ${run.machine.code}`} placeholder="Optional" onChange={(e) => setLine(run.id, { notes: e.target.value })} /></td>
                     </tr>
                   );
@@ -430,7 +466,7 @@ export function DayEntryDialog({
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-gray-500">Leave a machine blank to enter it later. Enter 0 KG for a day it stood still. Yarn used: leave blank to take it as the fabric&apos;s weight; the yarn not used stays at knitting and comes back to the warehouse when the task is complete.</p>
+          <p className="text-xs text-gray-500">Leave a machine blank to enter it later. A blank shift counts as 0; enter 0 KG in both for a day it stood still. Yarn used: leave blank to take it as the fabric&apos;s weight; the yarn not used stays at knitting and comes back to the warehouse when the task is complete.</p>
         </>
       )}
     </KnitDialog>

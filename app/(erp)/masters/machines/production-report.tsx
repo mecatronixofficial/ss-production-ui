@@ -13,6 +13,7 @@ import { downloadCsv } from "@/lib/csv";
 import { ADMIN_ROLES } from "@/lib/navigation";
 import { useApiQuery } from "@/lib/use-api-query";
 import { cn, formatDate, kg, money } from "@/lib/utils";
+import { ProductionSheet, type SheetCell } from "./production-sheet";
 import { machineReportRange, type MachineReportPeriod } from "./report-range";
 import { currentShift, machineHref } from "./types";
 
@@ -27,6 +28,8 @@ type MachineReport = {
   machines: Array<{ id: string; code: string; name: string }>;
   rows: MachineRow[];
   daily: DayRow[];
+  /** Machine × production day, Day and Night shifts apart (older servers leave it out). */
+  sheet?: SheetCell[];
   totals: Figures & { machinesWorked: number; runsFinished: number; kgPerDay: number };
 };
 
@@ -117,6 +120,7 @@ export function MachineProductionReport({ machineId }: { machineId?: string }) {
             <div className="knit-kpi"><p>Runs finished</p><strong>{data.totals.runsFinished}</strong><span>{data.totals.daysWorked ? `${kg(data.totals.kgPerDay)} per working day` : "No production recorded"}</span></div>
             {showPrices && <div className="knit-kpi"><p>Knitting charges</p><strong>{money(data.totals.charges)}</strong><span>for this period&apos;s output</span></div>}
           </div>
+          <ProductionSheet from={data.from} to={data.to} machines={data.rows} cells={data.sheet ?? []} fileScope={exportScope} />
           <div><h3 className="mb-3 font-bold text-gray-900">By machine</h3><DataTable columns={columns} data={data.rows} searchPlaceholder="Search machine code or name..." getRowId={(row) => row.id} emptyTitle="No machines in this report" minWidth={showPrices ? 1000 : 850} /></div>
           <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-gray-900">Production by day</h3><Button size="sm" variant="outline" disabled={!canExport || !data.daily.length} onClick={exportDays}><Download size={14} />Export days</Button></div>
           <DataTable columns={dailyColumns} data={data.daily} hideSearch pageSize={10} getRowId={(row) => row.date} minWidth={showPrices ? 750 : 620} emptyTitle="No production recorded in this period" emptyDescription="Try another day or a wider date range." />

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, ArrowRight, BarChart3, CalendarCheck, CheckCircle2, CircleDot, ClipboardList, Download, Factory, Info, Play, Plus, RefreshCw, Search, Trophy } from "lucide-react";
+import { AlertTriangle, ArrowRight, BarChart3, CheckCircle2, CircleDot, ClipboardList, Cog, Download, Factory, Info, Play, Plus, RefreshCw, Search, Trophy } from "lucide-react";
 import { api } from "@/lib/api";
 import { downloadCsv } from "@/lib/csv";
 import { toast } from "@/lib/toast-store";
@@ -20,6 +20,7 @@ import { MachineExpensesView } from "./costs";
 import { FloorClock, MachineTile, OperatorsPanel } from "./floor";
 import { MachineDialog } from "./machine-dialog";
 import { MachineProductionReport } from "./production-report";
+import { QuickStartDialog } from "../../production/quick-start";
 import { AssignMachinesDialog, CompleteTaskDialog, DayEntryDialog, FinishRunDialog, MoveRunDialog, TaskProgress } from "./run-dialogs";
 import {
   addDays,
@@ -47,6 +48,7 @@ import "./machines.css";
 
 type Open =
   | { kind: "machine"; machine: KnitMachine | null }
+  | { kind: "knit" }
   | { kind: "assign"; taskId?: string; machineId?: string }
   | { kind: "day"; runId?: string; date?: string }
   | { kind: "finish"; runId: string }
@@ -304,13 +306,23 @@ export default function MachinesPage() {
             <h1 className="knit-hero__title">{view === "reports" ? "Machine reports" : "Machines"}</h1>
             <p className="mt-1 max-w-xl text-sm text-white/65">{view === "reports" ? "Review production by day, week, month, year or a custom date range, for all machines or one machine." : <>Every machine and what it is knitting. Enter each machine&apos;s KG and rolls at the end of the day; change a broken machine for another.</>}</p>
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+          {isAdmin && (
+            <>
+              <button type="button" className="knit-start" onClick={() => setOpen({ kind: "knit" })}>
+                <span className="knit-start__wheel" aria-hidden><Cog size={20} strokeWidth={2.4} /></span>
+                <span className="knit-start__text"><strong>Start knitting</strong><small>Yarn · fabric · machines</small></span>
+              </button>
+              <span className="knit-start__divider" aria-hidden />
+            </>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" className="knit-ghost" aria-pressed={view === "reports"} onClick={() => setView("reports")}><BarChart3 size={15} />Reports</Button>
-            {derived.runs.length > 0 && <Button className="knit-cta" onClick={() => setOpen({ kind: "day" })}><CalendarCheck size={15} /> Day-end entry</Button>}
             {isAdmin && <Button variant="ghost" className="knit-ghost" onClick={() => setOpen({ kind: "machine", machine: null })}><Plus size={15} /> Add machine</Button>}
             <Button variant="ghost" className="knit-ghost" disabled={refreshing} onClick={() => void reload()} title={`Updated ${updatedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}; refreshes by itself every 2 minutes`}>
               <RefreshCw size={15} className={cn(refreshing && "animate-spin")} /> {updatedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
             </Button>
+          </div>
           </div>
         </div>
         <FloorClock />
@@ -630,6 +642,16 @@ export default function MachinesPage() {
       {view === "reports" && <MachineProductionReport />}
       {view === "expenses" && isAdmin && <MachineExpensesView machines={data.machines} runs={derived.runs} />}
 
+      {open?.kind === "knit" && (
+        <QuickStartDialog
+          knittingOnly
+          onClose={() => setOpen(null)}
+          onStarted={() => {
+            setOpen(null);
+            void reload();
+          }}
+        />
+      )}
       {open?.kind === "complete" && <CompleteTaskDialog task={open.task} onClose={() => setOpen(null)} onCompleted={done} />}
       {open?.kind === "machine" && (
         <MachineDialog

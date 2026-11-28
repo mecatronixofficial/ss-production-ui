@@ -30,6 +30,7 @@ export function StockPicker<T extends PickableStock>({
   onSelect,
   loading = false,
   scope,
+  fixedWarehouseId,
 }: {
   /** Stock that can be used for this process (already the right category, in KG, above zero). */
   rows: T[];
@@ -43,6 +44,8 @@ export function StockPicker<T extends PickableStock>({
   loading?: boolean;
   /** The page's shared warehouse and search; this picker then shows no controls of its own. */
   scope?: StockScope;
+  /** Opened from inside a warehouse: only its stock, and no warehouse to choose. */
+  fixedWarehouseId?: string;
 }) {
   const active = warehouses.filter((w) => w.active !== false);
   const warehouseOf = new Map(warehouses.map((w) => [w.id, w]));
@@ -53,7 +56,7 @@ export function StockPicker<T extends PickableStock>({
   const [ownWarehouseId, setOwnWarehouseId] = useState("");
   const [ownSearch, setSearch] = useState("");
   const [notFound, setNotFound] = useState("");
-  const shownWarehouse = scope ? scope.warehouseId : ownWarehouseId || (withStock.length === 1 ? withStock[0].id : "");
+  const shownWarehouse = fixedWarehouseId ?? (scope ? scope.warehouseId : ownWarehouseId || (withStock.length === 1 ? withStock[0].id : ""));
   const search = scope ? scope.search : ownSearch;
   const setWarehouseId = scope ? scope.setWarehouseId : setOwnWarehouseId;
 
@@ -94,7 +97,7 @@ export function StockPicker<T extends PickableStock>({
       setNotFound(
         sorted.length > 1
           ? `${plural(sorted.length, "match")} for “${search.trim()}”; tap the one you want.`
-          : `No ${material} with code “${search.trim()}”${shownWarehouse ? ` in ${warehouseName(shownWarehouse)} or any other warehouse` : " in any warehouse"}.`,
+          : `No ${material} with code “${search.trim()}”${fixedWarehouseId ? ` in ${warehouseName(fixedWarehouseId)}` : shownWarehouse ? ` in ${warehouseName(shownWarehouse)} or any other warehouse` : " in any warehouse"}.`,
       );
       return;
     }
@@ -106,6 +109,17 @@ export function StockPicker<T extends PickableStock>({
   return (
     <div className="stock-pick">
       {!scope && <div className="grid gap-3 md:grid-cols-2">
+        {fixedWarehouseId ? (
+        <Field label="Warehouse" hint={loading ? "Loading…" : plural(inWarehouse.length, material)}>
+          {/* Read-only: the icon sits in the control's padding like the dropdown's, not over the name. */}
+          <span className="stock-pick__control">
+            <WarehouseIcon size={15} className="text-gray-400" aria-hidden />
+            <span className="erp-input flex items-center truncate bg-gray-50 font-semibold text-gray-700" aria-readonly="true">
+              {warehouseName(fixedWarehouseId)}
+            </span>
+          </span>
+        </Field>
+        ) : (
         <Field label="Warehouse" hint={loading ? "Loading…" : `${withStock.length} of ${active.length} have ${material}`}>
           <span className="stock-pick__control">
             <WarehouseIcon size={15} className="text-gray-400" aria-hidden />
@@ -122,6 +136,7 @@ export function StockPicker<T extends PickableStock>({
             </select>
           </span>
         </Field>
+        )}
         <Field label={`Search ${material} code`} hint="Type the code, press Enter">
           <span className="stock-pick__control">
             <Search size={15} className="text-gray-400" aria-hidden />

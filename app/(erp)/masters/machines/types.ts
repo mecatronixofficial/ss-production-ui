@@ -87,6 +87,11 @@ export type KnitDay = {
   date: string;
   outputKg: number;
   rollCount: number;
+  /** The Day and Night shifts' share (null: entered as a whole day, before shifts were split). */
+  dayKg?: number | null;
+  dayRolls?: number | null;
+  nightKg?: number | null;
+  nightRolls?: number | null;
   /** The yarn the machine used that day (null: taken as the fabric's weight). */
   yarnUsedKg?: number | null;
   warehouse: { id: string; code: string; name: string };
