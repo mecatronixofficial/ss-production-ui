@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, ChevronDown, Plus, Search } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type SearchableSelectProps = {
@@ -10,9 +10,11 @@ type SearchableSelectProps = {
   options: string[];
   placeholder?: string;
   className?: string;
+  /** An "+ Add new …" at the foot of the list: `onGo` gets what was typed, to open the page that adds it. */
+  addNew?: { label: string; onGo: (typed: string) => void };
 };
 
-export function SearchableSelect({ value, onChange, options, placeholder, className }: SearchableSelectProps) {
+export function SearchableSelect({ value, onChange, options, placeholder, className, addNew }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(value);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -96,6 +98,20 @@ export function SearchableSelect({ value, onChange, options, placeholder, classN
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
             >
               <Plus size={14} /> Add &quot;{query.trim()}&quot; as new
+            </button>
+          )}
+          {addNew && (
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setOpen(false);
+                addNew.onGo(exactMatch ? "" : query.trim());
+              }}
+              className="sticky bottom-0 mt-1 flex w-full items-center gap-2 rounded-lg border-t border-gray-100 bg-white px-3 py-2 text-left text-sm font-semibold text-[#1b3c55] hover:bg-[#eef4f8]"
+            >
+              <Plus size={14} /> {addNew.label}
+              <ArrowRight size={13} className="ml-auto text-gray-400" aria-hidden />
             </button>
           )}
         </div>

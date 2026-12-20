@@ -36,6 +36,8 @@ type NoteProps = {
   facts: Array<{ label: string; value: ReactNode }>;
   /** Header of the weight column pair: "Weight" or "Received now". */
   weightLabel?: string;
+  /** Columns between the code and the rolls / bags (e.g. GG, GSM, Dia on a fabric challan). */
+  lead?: NoteColumn[];
   before?: NoteColumn[];
   after?: NoteColumn[];
   rows: NoteRow[];
@@ -93,7 +95,7 @@ export const shortNo = (number: string) => {
  * in kilo and grams, the total, "Not for sales, only job work", and signatures for the company.
  */
 export function ReceivedNote(props: NoteProps) {
-  const { title, number, date, company: c, to, toLines = [], facts, weightLabel = "Weight", before = [], after = [], rows, cancelled, notes, summary, footnotes = [], signs = ["Delivered by", "Received by (godown)"], jobWork = true, codeColumn = true } = props;
+  const { title, number, date, company: c, to, toLines = [], facts, weightLabel = "Weight", lead = [], before = [], after = [], rows, cancelled, notes, summary, footnotes = [], signs = ["Delivered by", "Received by (godown)"], jobWork = true, codeColumn = true } = props;
   const company = c.name || BRAND.name;
   const address = c.address ? [c.address, [c.city, c.state, c.pincode].filter(Boolean).join(" - ")].filter(Boolean) : BOOK_ADDRESS;
   const phone = c.phone || BOOK_PHONE;
@@ -102,7 +104,7 @@ export function ReceivedNote(props: NoteProps) {
   const totalBags = rows.some((row) => row.bags !== null) ? rows.reduce((sum, row) => sum + (row.bags ?? 0), 0) : null;
   const [totalKilo, totalGrams] = kiloGrams(kgRows.reduce((sum, row) => sum + row.quantity, 0));
   const fillers = Math.max(0, MIN_ROWS - rows.length);
-  const span = (codeColumn ? 6 : 5) + before.length + after.length;
+  const span = (codeColumn ? 6 : 5) + lead.length + before.length + after.length;
   const extra = (column: NoteColumn, row: NoteRow) => <td key={column.key} className="yrn__num">{row.cells?.[column.key] ?? "—"}</td>;
 
   return (
@@ -144,6 +146,7 @@ export function ReceivedNote(props: NoteProps) {
                 <th rowSpan={2} className="yrn__col-no">#</th>
                 <th rowSpan={2}>Particulars</th>
                 {codeColumn && <th rowSpan={2}>Code</th>}
+                {lead.map((column) => <th key={column.key} rowSpan={2}>{column.label}</th>)}
                 <th rowSpan={2}>No. of<br />Roll/ Bag</th>
                 {before.map((column) => <th key={column.key} rowSpan={2}>{column.label}</th>)}
                 <th colSpan={2}>{weightLabel}</th>
@@ -159,6 +162,7 @@ export function ReceivedNote(props: NoteProps) {
                     <td className="yrn__col-no">{index + 1}</td>
                     <td className="yrn__particulars"><b>{row.particulars}</b>{row.sub}</td>
                     {codeColumn && <td className="yrn__code">{row.code}</td>}
+                    {lead.map((column) => <td key={column.key} className="yrn__center">{row.cells?.[column.key] ?? "—"}</td>)}
                     <td className="yrn__num yrn__center">{row.bags ?? "—"}</td>
                     {before.map((column) => extra(column, row))}
                     <td className="yrn__num yrn__strong">{kilo}</td>
@@ -176,7 +180,7 @@ export function ReceivedNote(props: NoteProps) {
             </tbody>
             <tfoot>
               <tr>
-                <td colSpan={codeColumn ? 3 : 2}><div className={`yrn__job${jobWork ? "" : " is-total-only"}`}>{jobWork && "Not For Sales only Job Work"}<span>TOTAL</span></div></td>
+                <td colSpan={(codeColumn ? 3 : 2) + lead.length}><div className={`yrn__job${jobWork ? "" : " is-total-only"}`}>{jobWork && "Not For Sales only Job Work"}<span>TOTAL</span></div></td>
                 <td className="yrn__num yrn__center">{totalBags ?? "—"}</td>
                 {before.map((column) => <td key={column.key} className="yrn__num">{column.total ?? ""}</td>)}
                 <td className="yrn__num">{totalKilo}</td>

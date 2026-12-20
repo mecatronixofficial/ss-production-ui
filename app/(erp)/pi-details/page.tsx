@@ -1,7 +1,6 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { PiDetailsSection } from "./pi-details";
-
+/** PI details is now a tab of the Production page. */
 export default function PiDetailsPage() {
-  return <PiDetailsSection />;
+  redirect("/production?view=pi");
 }

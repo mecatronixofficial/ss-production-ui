@@ -7130,7 +7130,7 @@ button.purchases-stat-tile { width: 100%; }
   }
 }
 
-/* Warehouses: one item's full details page (/warehouses/item?code=…) */
+/* Warehouses: one item's full details page (/item?code=…) */
 .item-details-header {
   display: flex;
   align-items: flex-start;
@@ -7357,6 +7357,10 @@ a.users-avatar {
 }
 .finance-tabs button:hover { background: #f4f7f6; }
 .finance-tabs button.is-active { background: #1b3c55; color: #fff; }
+/* A tab's own sections (Money in & out, Profit): lighter pills under the main tabs. */
+.finance-tabs.is-sub { align-self: flex-start; border: 0; background: transparent; padding: 0; }
+.finance-tabs.is-sub button { border: 1px solid #e3ebe7; background: #fff; padding: .3rem .7rem; font-size: .76rem; }
+.finance-tabs.is-sub button.is-active { border-color: #3c6e91; background: #e8f0f7; color: #1b3c55; }
 .finance-tabs__count {
   display: inline-grid;
   min-width: 1.15rem;
@@ -8920,7 +8924,7 @@ button.wh-tile:disabled { cursor: default; }
   }
 }
 
-/* Item details: the full story of a code (app/(erp)/warehouses/item-journey.tsx) */
+/* Item details: the full story of a code (app/(erp)/item-journey.tsx) */
 .journey-summary {
   display: grid;
   gap: .55rem;
@@ -9451,3 +9455,102 @@ a.ytree__code:hover { text-decoration: underline; }
 .next-step.is-dye { background: linear-gradient(180deg, #8b5cf6, #6d28d9); }
 .next-step.is-compact { background: linear-gradient(180deg, #38bdf8, #0284c7); }
 .next-step.is-sell { background: linear-gradient(180deg, #f5cd7c, #dc9d36); color: #2b1d05; }
+
+/* Parties: every distributor, mill and textile listed on the left, the one picked on the right. */
+.parties-list {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@media (min-width: 1024px) {
+  .parties-list {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100dvh - 6rem);
+  }
+}
+.parties-list__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.85rem 0.75rem 0.6rem;
+}
+.parties-list__items {
+  border-top: 1px solid #eef0f3;
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+.parties-list__item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid #f2f4f7;
+  border-left: 3px solid transparent;
+  text-align: left;
+  transition: background 0.12s;
+}
+.parties-list__item:hover { background: #f7f9fb; }
+.parties-list__item.is-selected {
+  background: #eef4f9;
+  border-left-color: #1b3c55;
+}
+.parties-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 320px;
+  justify-content: center;
+  padding: 2rem;
+  text-align: center;
+  color: #98a2b3;
+  background: #fff;
+  border: 1px dashed #d0d5dd;
+  border-radius: 14px;
+}
+
+.party-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 1rem;
+}
+.party-card__balance {
+  border-radius: 12px;
+  padding: 0.75rem 0.9rem;
+  background: #f2f4f7;
+  color: #475467;
+}
+.party-card__balance.is-collect { background: #fffaeb; color: #b54708; }
+.party-card__balance.is-pay { background: #fef3f2; color: #b42318; }
+/* One part of a party's account (Sales, Purchases, Production work). */
+.party-section {
+  display: grid;
+  gap: 1rem;
+  padding-top: 0.25rem;
+}
+.party-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid #1b3c55;
+}
+.party-section__head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1b3c55;
+}

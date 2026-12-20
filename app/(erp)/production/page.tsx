@@ -15,6 +15,7 @@ import {
   Droplets,
   Factory,
   Hash,
+  ClipboardList,
   Layers,
   ListOrdered,
   Play,
@@ -49,7 +50,8 @@ import "../masters/machines/machines.css";
 import { ExpenseLedger } from "./expense-ledger";
 import { ProcessRegister, processRecords } from "./process-register";
 import { completedInWarehouse, greyLeft, isCompacting, isDyeing, isKnitting, leftToDeliver, localDate, lotStage, sentToWarehouse, shortDate, warehouseDelivery, type FabricFlow, type FlowDirectory, type RunStage, type StageKey } from "./types";
-import { itemHref } from "../warehouses/item-details";
+import { itemHref } from "../item/item-details";
+import { PiDetailsSection } from "../pi-details/pi-details";
 import "./production.css";
 
 type FlowResponse = { data: FabricFlow[] };
@@ -336,6 +338,8 @@ function Production() {
   const batchParam = (params.get("batch") ?? params.get("code") ?? "").trim();
   const starting = params.get("new") === "1";
   const recordParam = params.get("record");
+  // `?view=pi` opens the PI details tab (admins only); the old /pi-details page sends people here.
+  const piParam = params.get("view") === "pi" && isAdmin;
 
   // The front loads a light list (kept for the tab, so even a reload shows it at once); a batch's page loads that one
   // batch in full.
@@ -407,7 +411,7 @@ function Production() {
 
   return (
     <>
-      <ListView flows={flows} overview={overview.data} overviewError={overview.error} onRetryOverview={retryOverview} onFloorOpen={openFloor} refreshing={refreshing} updatedAt={updatedAt} onRefresh={() => void refresh()} onOpen={(flow) => go({ batch: flow.flowNo })} onRecord={(flow, record) => go({ batch: flow.flowNo, record })} onStart={() => go({ new: "1" })} managerMode={!isAdmin} />
+      <ListView flows={flows} overview={overview.data} overviewError={overview.error} onRetryOverview={retryOverview} onFloorOpen={openFloor} refreshing={refreshing} updatedAt={updatedAt} onRefresh={() => void refresh()} onOpen={(flow) => go({ batch: flow.flowNo })} onRecord={(flow, record) => go({ batch: flow.flowNo, record })} onStart={() => go({ new: "1" })} managerMode={!isAdmin} piOpen={piParam} onPiChange={(open) => router.replace(open ? `${pathname}?view=pi` : pathname, { scroll: false })} />
       {starting && isAdmin && <StartDialog directory={directory} flows={flows} onClose={() => go({})} onStarted={(flow) => go({ batch: flow.flowNo })} />}
     </>
   );
@@ -493,6 +497,8 @@ function ListView({
   onRecord,
   onStart,
   managerMode = false,
+  piOpen = false,
+  onPiChange,
 }: {
   flows: FabricFlow[];
   overview?: ProductionOverview;
@@ -508,12 +514,18 @@ function ListView({
   onRecord: (flow: FabricFlow, record: CardKey) => void;
   onStart: () => void;
   managerMode?: boolean;
+  /** The PI details tab is open (`?view=pi`). */
+  piOpen?: boolean;
+  onPiChange?: (open: boolean) => void;
 }) {
   // Batches, a register for each process (what is waiting, running, done but not sent on, and done), or Floor & stock.
-  const [view, setViewState] = useState<"batches" | StageKey | "floor">("batches");
+  const [localView, setViewState] = useState<"batches" | StageKey | "floor">("batches");
+  // PI details lives in the address (`?view=pi`) so links and the old /pi-details page can open it.
+  const view: typeof localView | "pi" = piOpen ? "pi" : localView;
   const setView = (next: typeof view) => {
     if (next === "floor") onFloorOpen();
-    setViewState(next);
+    if (next !== "pi") setViewState(next);
+    if ((next === "pi") !== piOpen) onPiChange?.(next === "pi");
   };
   const [search, setSearch] = useState("");
   const [layout, setLayout] = useState<"cards" | "table">("table");
@@ -630,8 +642,13 @@ function ListView({
           <button type="button" role="tab" aria-selected={view === "floor"} onClick={() => setView("floor")}>
             <Factory size={15} /> Floor &amp; stock{overview ? <span className="pviews__count">{overview.machines.running.length} knitting</span> : null}
           </button>
+          <button type="button" role="tab" aria-selected={view === "pi"} onClick={() => setView("pi")}>
+            <ClipboardList size={15} /> PI details
+          </button>
         </div>
       )}
+
+      {!managerMode && view === "pi" && <PiDetailsSection />}
 
       {!managerMode && view === "floor" && (
         <>

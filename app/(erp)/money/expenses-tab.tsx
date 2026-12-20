@@ -246,7 +246,7 @@ export function ExpensesTab({ accounts, version, onAdd, onChanged }: { accounts:
               </ul>
             )}
             <p className="mt-3 text-[11px] text-gray-500">
-              Machine expenses also show on each machine with its cost per KG; money given to staff on each employee&apos;s page. Profit by day, week, month and year is on <Link href="/finance" className="font-semibold text-[#1b3c55] underline">Finance</Link>.
+              Machine expenses also show on each machine with its cost per KG; money given to staff on each employee&apos;s page. Profit by day, week, month and year is on the <Link href="/money?tab=profit" className="font-semibold text-[#1b3c55] underline">Profit</Link> tab.
             </p>
           </CardContent>
         </Card>

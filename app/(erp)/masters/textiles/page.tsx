@@ -1,8 +1,6 @@
-import { redirect } from "next/navigation";
+import { redirectToParties } from "@/lib/party-links";
 
-/** The Textiles list lives on the Distributors page (its Textiles tab); `?new=1` and `?edit=<id>` carry over. */
-export default async function Textiles({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const params = new URLSearchParams({ tab: "textiles" });
-  for (const [key, value] of Object.entries(await searchParams)) if (typeof value === "string" && key !== "tab") params.set(key, value);
-  redirect(`/masters/distributors?${params.toString()}`);
+/** Textiles now live on the Parties page; this keeps old links and bookmarks working. */
+export default function Textiles({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  return redirectToParties("textile", searchParams);
 }

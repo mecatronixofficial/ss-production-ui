@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useDefaultWarehouse } from "@/lib/warehouses";
 import { Building2, Plus, Send, Trash2, Truck, UserRound } from "lucide-react";
 import { api, qs } from "@/lib/api";
 import { GSTIN_PATTERN } from "@/lib/india";
@@ -19,7 +20,7 @@ import { InlineMessage } from "@/components/ui/inline-message";
 import { Loading } from "@/components/loading";
 import { ErrorState } from "@/components/page-state";
 
-type Context = { distributors: PickParty[]; textiles: PickParty[]; warehouses: Array<{ id: string; code: string; name: string }> };
+type Context = { distributors: PickParty[]; textiles: PickParty[]; warehouses: Array<{ id: string; code: string; name: string; isDefault?: boolean }> };
 type Balance = { category: StockCategory; itemCode: string; itemName: string; lotNo: string | null; warehouseId: string; balanceKg: number; unit: string };
 type Line = { key: number; stock: string; quantity: string; rate: string };
 
@@ -57,6 +58,8 @@ export function SaleForm({ sale, preset }: { sale?: Sale; preset?: SalePreset })
     notes: sale?.notes ?? "",
   });
   const set = (changes: Partial<typeof f>) => setF((current) => ({ ...current, ...changes }));
+  // A new sale leaves from the default warehouse unless another is picked.
+  useDefaultWarehouse(sale || preset ? undefined : context.data?.warehouses, f.warehouseId, (warehouseId) => set({ warehouseId }));
   const [added, setAdded] = useState<PickParty[]>([]);
   const [lines, setLines] = useState<Line[]>(() =>
     sale

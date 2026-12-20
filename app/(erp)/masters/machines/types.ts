@@ -22,7 +22,7 @@ export type KnitOperator = { id: string; code: string; name: string; department:
 export type KnitContext = {
   machines: KnitMachine[];
   operators: KnitOperator[];
-  warehouses: Array<{ id: string; code: string; name: string }>;
+  warehouses: Array<{ id: string; code: string; name: string; isDefault?: boolean }>;
   /** Machines with a run knitting now. */
   busyMachineIds: string[];
   /** A task knitted to within this of its yarn counts as fully knitted. */
@@ -231,7 +231,8 @@ export const monthKg = (runs: KnitRun[], month: string) =>
   );
 
 /** The warehouse grey fabric normally goes into. */
-export const greyStore = (warehouses: KnitContext["warehouses"]) => warehouses.find((w) => /GREY|FABRIC/i.test(`${w.code} ${w.name}`)) ?? warehouses[0];
+/** Where knitted fabric goes unless another is picked: the default warehouse, else one named for grey fabric, else the first. */
+export const greyStore = (warehouses: KnitContext["warehouses"]) => warehouses.find((w) => w.isDefault) ?? warehouses.find((w) => /GREY|FABRIC/i.test(`${w.code} ${w.name}`)) ?? warehouses[0];
 
 /** When a shift begins, in local time: Day at 9 AM, Night at 9 PM of its date. */
 export const shiftStart = (date: string, shift: Shift) => new Date(`${date.slice(0, 10)}T${shift === "DAY" ? "09" : "21"}:00:00`);

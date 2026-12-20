@@ -109,7 +109,7 @@ export default function PiDetailPage() {
   if (!row) {
     return report.error ? (
       <div className="pi-page">
-        <Link href="/pi-details" className="pi-back"><ArrowLeft size={14} /> All PI details</Link>
+        <Link href="/production?view=pi" className="pi-back"><ArrowLeft size={14} /> All PI details</Link>
         <ErrorState message={report.error} onRetry={() => void reload()} />
       </div>
     ) : <Loading />;
@@ -127,7 +127,7 @@ export default function PiDetailPage() {
     try {
       await api(`/production/fabric-flows/${row.id}`, { method: "DELETE", silent: true });
       toast.success(`${row.code} was deleted and its yarn returned to stock.`, "Deleted");
-      router.replace("/pi-details");
+      router.replace("/production?view=pi");
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Could not delete the batch", "Not deleted");
       setDeleting(false);
@@ -137,7 +137,7 @@ export default function PiDetailPage() {
   return (
     <div className="pi-page">
       <div className="pi-page-toolbar pi-no-print">
-        <Link href="/pi-details" className="pi-back"><ArrowLeft size={14} /> All PI details</Link>
+        <Link href="/production?view=pi" className="pi-back"><ArrowLeft size={14} /> All PI details</Link>
         <div className="pi-page-actions">
           <Button size="sm" variant="outline" onClick={() => void reload()} disabled={report.loading} aria-label="Refresh">
             <RefreshCw size={14} className={cn(report.loading && "animate-spin")} />

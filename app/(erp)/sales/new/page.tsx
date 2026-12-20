@@ -25,7 +25,7 @@ function PresetSaleForm() {
 export default function NewSalePage() {
   return (
     <div className="inventory-list-page">
-      <Link href="/sales" className="purchases-back-link"><ArrowLeft size={15} /> Sales</Link>
+      <Link href="/money?tab=sales" className="purchases-back-link"><ArrowLeft size={15} /> Sales</Link>
       <div className="item-details-header">
         <span className="warehouses-page-icon"><ReceiptIndianRupee size={18} /></span>
         <div>

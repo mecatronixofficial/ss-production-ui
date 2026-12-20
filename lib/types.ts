@@ -22,7 +22,8 @@ export const STOCK_CATEGORIES: StockCategory[] = [
 
 export const MACHINE_STATUSES = ["RUNNING", "IDLE", "MAINTENANCE", "BREAKDOWN", "DISABLED"] as const;
 
-export type Warehouse = { id: string; code: string; name: string; location?: string | null; active?: boolean };
+/** `isDefault`: the warehouse pages open on and forms pick unless another is chosen (set by admins). */
+export type Warehouse = { id: string; code: string; name: string; location?: string | null; active?: boolean; isDefault?: boolean };
 
 /** Shape of `GET /dashboard` (`data`). Money fields are null for non-admins. */
 export type DashboardData = {

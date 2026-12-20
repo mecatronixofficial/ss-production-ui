@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, BarChart3, ChevronDown, Factory, Layers, Phone, RefreshCw, Search, Sparkles } from "lucide-react";
 import { cn, formatDate, kg } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
-import { itemHref } from "../warehouses/item-details";
+import { itemHref } from "../item/item-details";
 import { machineHref, runHref, SHIFT_LABEL } from "../masters/machines/types";
 import {
   batchHref,
@@ -101,7 +101,7 @@ export function DailyKnitting({ overview, error, onRetry }: { overview?: Product
       {!overview ? (
         error ? <Failed error={error} onRetry={onRetry} /> : <p className="pfloor__empty">Loading…</p>
       ) : worked.length === 0 ? (
-        <p className="pfloor__empty">No knitting recorded in the last two weeks. Machines record each day&apos;s KG and rolls on the Machines page.</p>
+        <p className="pfloor__empty">No knitting recorded in the last two weeks. Machines record each day&apos;s KG and rolls on the Knitting page.</p>
       ) : (
         <div className="floor-days" role="list" aria-label="KG knitted per day">
           {days.map((d) => {

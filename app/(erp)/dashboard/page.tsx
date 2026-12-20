@@ -373,8 +373,8 @@ export default function Dashboard() {
             ["Batches in production", String(p.active), kg(p.inProcessKg), Factory, "text-amber-200", "/production"],
             ["Machines knitting", `${m.knitting} / ${m.total}`, `${utilization}% in use`, Gauge, "text-emerald-300", "/masters/machines"],
             ["Ready to deliver", kg(p.readyKg), plural(readyCount, "batch", "batches"), PackageCheck, "text-emerald-300", "/production"],
-            ["Finished fabric stock", kg(d.stockKg.FINISHED_FABRIC), "in warehouses", Warehouse, d.stockKg.FINISHED_FABRIC < -0.0005 ? "text-rose-300" : "text-sky-300", "/warehouses?category=FINISHED_FABRIC"],
-            ["Yarn balance", kg(d.stockKg.YARN), "in warehouses", Boxes, d.stockKg.YARN < -0.0005 ? "text-rose-300" : "text-amber-200", "/warehouses?category=YARN"],
+            ["Finished fabric stock", kg(d.stockKg.FINISHED_FABRIC), "in warehouses", Warehouse, d.stockKg.FINISHED_FABRIC < -0.0005 ? "text-rose-300" : "text-sky-300", "/warehouses?store=FINISHED_FABRIC"],
+            ["Yarn balance", kg(d.stockKg.YARN), "in warehouses", Boxes, d.stockKg.YARN < -0.0005 ? "text-rose-300" : "text-amber-200", "/warehouses?store=YARN"],
             ["Waiting for a machine", String(m.knittingTasks), m.knittingTasks ? "knitting tasks" : "none waiting", ClipboardList, m.knittingTasks ? "text-amber-200" : "text-emerald-300", "/masters/machines"],
             ["Machines down", String(down), down ? `${maintenance} maint. · ${breakdown} breakdown` : "all working", Wrench, down ? "text-rose-300" : "text-emerald-300", "/masters/machines"],
           ] as const).map(([label, value, sub, Icon, tone, href]) => (
@@ -589,7 +589,7 @@ export default function Dashboard() {
             caption={`${plural(sales.thisMonth.count, "bill")} dispatched${sales.waiting ? ` · ${sales.waiting} waiting` : ""}`}
             icon={ReceiptIndianRupee}
             tone="violet"
-            href={d.isAdmin ? "/sales" : "/warehouses"}
+            href={d.isAdmin ? "/money?tab=sales" : "/warehouses"}
           />
           <StatTile
             title="Waiting to receive"
@@ -607,7 +607,7 @@ export default function Dashboard() {
               <SectionTitle eyebrow="Money" title="Where the business stands" action={<MoreLink href="/money">Money</MoreLink>} />
             </div>
             <div className="mt-3 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-              <StatTile title="Sales billed this month" value={money(sales.thisMonth.amount ?? 0)} caption={`${plural(sales.thisMonth.count, "dispatched bill")} · with GST`} icon={ReceiptIndianRupee} tone="gold" href="/sales" />
+              <StatTile title="Sales billed this month" value={money(sales.thisMonth.amount ?? 0)} caption={`${plural(sales.thisMonth.count, "dispatched bill")} · with GST`} icon={ReceiptIndianRupee} tone="gold" href="/money?tab=sales" />
               <StatTile
                 title="To collect"
                 value={money(cash.receivable)}
@@ -642,7 +642,7 @@ export default function Dashboard() {
                     <p className={cn("mt-2 text-xl font-bold tracking-[-.03em]", cash.month.net < 0 ? "text-rose-600" : "text-emerald-700")}>{signedMoney(cash.month.net)}</p>
                     <p className="mt-0.5 text-[11px] text-gray-400">Net: money in minus money out</p>
                   </div>
-                  <Link href="/finance" className={cn("dashboard-stat-icon h-10 w-10 shrink-0", cash.month.net < 0 ? TONES.rose : TONES.green)} aria-label="Finance"><Landmark size={17} /></Link>
+                  <Link href="/money?tab=profit" className={cn("dashboard-stat-icon h-10 w-10 shrink-0", cash.month.net < 0 ? TONES.rose : TONES.green)} aria-label="Finance"><Landmark size={17} /></Link>
                 </div>
                 <div className="mt-4 space-y-3">
                   {([
@@ -844,7 +844,7 @@ export default function Dashboard() {
 
         <Card className="dash-card overflow-hidden">
           <CardHeader>
-            <SectionTitle eyebrow="Knitting" title="Machines" action={<MoreLink href="/masters/machines">Machines</MoreLink>} />
+            <SectionTitle eyebrow="Knitting" title="Machines" action={<MoreLink href="/masters/machines">Knitting</MoreLink>} />
           </CardHeader>
           <CardContent>
             <div className="dash-machines-hero flex items-center gap-5 p-4 text-white">
@@ -912,7 +912,7 @@ export default function Dashboard() {
                 ["Dyed fabric", d.stockKg.DYED_FABRIC, Droplets, "bg-blue-50 text-blue-700", "DYED_FABRIC"],
                 ["Finished fabric", d.stockKg.FINISHED_FABRIC, PackageCheck, "bg-amber-50 text-amber-700", "FINISHED_FABRIC"],
               ] as const).map(([label, value, Icon, tone, category]) => (
-                <Link key={label} href={`/warehouses?category=${category}`} className="dashboard-stat-tile flex items-center gap-3 p-3">
+                <Link key={label} href={`/warehouses?store=${category}`} className="dashboard-stat-tile flex items-center gap-3 p-3">
                   <div className={cn("dashboard-stat-icon h-9 w-9 shrink-0", tone)}><Icon size={16} /></div>
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">{label}</p>
@@ -967,7 +967,7 @@ export default function Dashboard() {
                 <ul className="space-y-1.5">
                   {d.awaitingFabric.next.map((row) => (
                     <li key={row.id}>
-                      <Link href={row.warehouseId ? `/warehouses?warehouse=${row.warehouseId}` : "/warehouses"} className="dash-row is-link flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                      <Link href={"/warehouses"} className="dash-row is-link flex items-center justify-between gap-2 px-3 py-2 text-xs">
                         <span className="min-w-0">
                           <b className="text-[#1b3c55]">{row.flowNo}</b>
                           <span className="block truncate text-[11px] text-gray-500">{row.warehouse} · sent {formatDate(row.deliveredAt)}</span>
@@ -985,7 +985,7 @@ export default function Dashboard() {
         {d.isAdmin && (
           <Card className="dash-card overflow-hidden">
             <CardHeader>
-              <SectionTitle eyebrow="Sales" title="Latest bills" action={<MoreLink href="/sales">Sales</MoreLink>} />
+              <SectionTitle eyebrow="Sales" title="Latest bills" action={<MoreLink href="/money?tab=sales">Sales</MoreLink>} />
             </CardHeader>
             <CardContent className="space-y-1.5">
               {(sales.waiting > 0 || sales.sentBack > 0) && (

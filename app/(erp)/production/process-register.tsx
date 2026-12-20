@@ -7,7 +7,7 @@ import { ArrowRight, CheckCircle2, ChevronDown, Clock3, Droplets, Factory, Hourg
 import { cn, gsmText, kg, toNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { itemHref } from "../warehouses/item-details";
+import { itemHref } from "../item/item-details";
 import { greyLeft, isCompacting, isDyeing, isKnitting, leftToDeliver, shortDate, warehouseDelivery, type FabricFlow, type FlowDelivery, type StageKey } from "./types";
 import type { CardKey } from "./process-cards";
 

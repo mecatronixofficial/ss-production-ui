@@ -1,0 +1,130 @@
+/* Fabric profit (Money → Fabric profit): builds on the knitting profit look (knit.css). */
+.fp-chain { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr)); }
+.fp-step { position: relative; display: flex; align-items: flex-start; gap: .5rem; border: 1px solid #e3e9ef; border-radius: 14px; background: #fbfcfd; padding: .65rem .75rem; color: #475569; }
+.fp-step small { display: block; font-size: .6rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #94a3b8; }
+.fp-step b { display: block; font-size: 1rem; font-weight: 850; font-variant-numeric: tabular-nums; color: #0f172a; }
+.fp-step em { display: block; font-style: normal; font-size: .7rem; color: #64748b; }
+.fp-step.is-yarn { border-color: #f1dfb8; background: #fdf6e7; color: #b7791f; }
+.fp-step.is-knit { border-color: #c9d6e2; background: #f1f6fa; color: #1b3c55; }
+.fp-step.is-dye { border-color: #ddd3fb; background: #f5f2fe; color: #7c3aed; }
+.fp-step.is-comp { border-color: #bae0f3; background: #eef7fc; color: #0369a1; }
+.fp-step.is-cost { border-color: #1b3c55; background: #1b3c55; color: #f1cf7b; }
+.fp-step.is-cost small, .fp-step.is-cost em { color: rgba(255, 255, 255, .7); }
+.fp-step.is-cost b { color: #fff; }
+
+.fp-losses { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); }
+.fp-losses > div { border: 1px solid #fed7aa; border-radius: 13px; background: #fff7ed; padding: .55rem .7rem; }
+.fp-losses small { display: block; font-size: .6rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #c2410c; }
+.fp-losses b { display: block; font-size: .95rem; font-weight: 850; font-variant-numeric: tabular-nums; color: #0f172a; }
+.fp-losses em { display: block; font-style: normal; font-size: .7rem; color: #9a3412; }
+.fp-losses .is-gain { border-color: #a7f3d0; background: #ecfdf5; }
+.fp-losses .is-gain small, .fp-losses .is-gain em { color: #047857; }
+.fp-losses .is-pending { border-style: dashed; }
+.fp-losses .is-total { border-color: #fdba74; background: #ffedd5; }
+
+.fp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.fp-bar .kn-section { margin: 0; }
+.fp-find { display: flex; min-width: min(17rem, 100%); flex: 0 1 20rem; align-items: center; gap: .4rem; height: 2.4rem; border: 1px solid #dbe3ea; border-radius: 12px; background: #fff; padding: 0 .7rem; color: #94a3b8; }
+.fp-find:focus-within { border-color: #1b3c55; }
+.fp-find input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; font-size: .84rem; color: #0f172a; }
+
+.fp-lots { display: grid; gap: .5rem; }
+.fp-lot { border: 1px solid #e3e9ef; border-left: 4px solid #047857; border-radius: 15px; background: #fff; overflow: hidden; }
+.fp-lot.is-warn { border-left-color: #e39a1b; }
+.fp-lot.is-open { box-shadow: 0 16px 36px -30px rgba(15, 23, 42, .5); }
+.fp-lot__head { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "id nums chev" "name nums chev"; align-items: center; gap: .15rem 1rem; padding: .65rem .85rem; text-align: left; }
+.fp-lot__head:hover { background: #fafcfe; }
+.fp-lot__id { grid-area: id; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.fp-lot__id b { color: #1b3c55; font-size: .9rem; }
+.fp-lot__name { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .76rem; color: #64748b; }
+.fp-lot__nums { grid-area: nums; display: grid; grid-template-columns: repeat(4, minmax(5.5rem, auto)); gap: .2rem 1rem; }
+.fp-lot__nums small { display: block; font-size: .58rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8; }
+.fp-lot__nums b { font-size: .84rem; font-weight: 800; font-variant-numeric: tabular-nums; color: #0f172a; white-space: nowrap; }
+.fp-lot__nums .is-profit b { color: #047857; }
+.fp-lot__nums .is-profit.is-neg b { color: #dc2626; }
+.fp-lot__nums .is-profit.is-none b { color: #94a3b8; }
+.fp-lot__chev { grid-area: chev; color: #94a3b8; transition: transform .15s; }
+.fp-lot.is-open .fp-lot__chev { transform: rotate(180deg); }
+.fp-colour { border-radius: 99px; background: #ede9fe; padding: .05rem .5rem; font-size: .68rem; font-weight: 800; color: #5b21b6; }
+.fp-tag { display: inline-flex; align-items: center; gap: .2rem; border-radius: 99px; padding: .05rem .45rem; font-size: .64rem; font-weight: 800; }
+.fp-tag.is-pending { background: #fff4dc; color: #9a5f00; }
+.fp-tag.is-warn { background: #fef2f2; color: #b91c1c; }
+.fp-lot__body { display: flex; flex-direction: column; gap: .7rem; border-top: 1px dashed #e2e8f0; background: #fbfcfd; padding: .8rem .85rem .95rem; }
+.fp-trace { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .45rem; font-size: .76rem; color: #94a3b8; }
+.fp-trace .kn-mono { font-size: .74rem; color: #1b3c55; }
+.fp-table td { vertical-align: top; }
+.fp-table td small { font-size: .68rem; font-weight: 500; }
+.fp-rate { display: inline-flex; align-items: center; gap: .3rem; }
+.fp-rate .erp-input { width: 5.5rem; height: 2.1rem; text-align: right; }
+.fp-rate .kn-btn { height: 2.1rem; padding: 0 .7rem; }
+.fp-sale { display: grid; gap: .45rem; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); }
+.fp-sale > div { border: 1px solid #e3e9ef; border-radius: 12px; background: #fff; padding: .45rem .6rem; }
+.fp-sale small { display: block; font-size: .6rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8; }
+.fp-sale b { display: block; font-size: .92rem; font-weight: 850; font-variant-numeric: tabular-nums; color: #0f172a; }
+.fp-sale em { display: block; font-style: normal; font-size: .68rem; color: #64748b; }
+.fp-sale .is-profit { border-color: #a7f3d0; background: #ecfdf5; }
+.fp-sale .is-profit b { color: #047857; }
+.fp-sale .is-profit.is-neg { border-color: #fecaca; background: #fef2f2; }
+.fp-sale .is-profit.is-neg b { color: #dc2626; }
+.fp-bills, .fp-warn { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; font-size: .76rem; color: #475569; }
+.fp-bills li { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; }
+.fp-bills b { margin-left: auto; font-variant-numeric: tabular-nums; color: #0f172a; }
+.fp-bills em { font-style: normal; font-size: .68rem; color: #9a5f00; }
+.fp-warn li { display: flex; align-items: center; gap: .35rem; color: #b45309; }
+
+@media (max-width: 900px) {
+  .fp-lot__head { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "id chev" "name chev" "nums nums"; }
+  .fp-lot__nums { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: .35rem; }
+}
+@media (max-width: 640px) {
+  .fp-lot__nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fp-find { flex-basis: 100%; }
+  .fp-table thead { display: none; }
+  .fp-table, .fp-table tbody, .fp-table tfoot { display: block; }
+  .fp-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .15rem .8rem; border-top: 1px solid #eef2f6; padding: .55rem .7rem; }
+  .fp-table tbody tr:first-child { border-top: 0; }
+  .fp-table td, .fp-table tfoot td { display: block; border: 0; background: none; padding: .1rem 0; text-align: left !important; }
+  .fp-table td::before { content: attr(data-label); display: block; font-size: .6rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+  .fp-table td[data-label="Step"] { grid-column: 1 / -1; }
+  .fp-table td[data-label="Step"]::before, .fp-table td[data-label=""]::before { content: none; }
+  .fp-table tfoot tr { border-top: 2px solid #e2e8f0; background: #f8fafc; }
+  .kn-table-wrap:has(.fp-table) { overflow: visible; }
+}
+@media print {
+  .fp-lot__body { display: none; }
+  .fp-step, .fp-losses > div, .kp-box { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Profit sheet: one row per finished fabric, charges with each step's loss %, selling price and final net profit. */
+.fp-sheet-table td { vertical-align: top; }
+.fp-sheet-table td small { font-size: .68rem; }
+.fp-price { width: 6.5rem; height: 2rem; text-align: right; }
+.kp-box.is-final { background: #047857; border-color: #047857; }
+.kp-box.is-final.is-loss { background: #b91c1c; border-color: #b91c1c; }
+
+/* A lot's cost sheet: yarn + knitting + dyeing + compacting = cost; × selling price; final net profit. */
+.fp-costsheet { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid #e3e9ef; border-radius: 13px; background: #fff; overflow: hidden; }
+.fp-costsheet li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .8rem; border-top: 1px solid #f1f5f9; padding: .45rem .75rem; font-size: .82rem; color: #475569; }
+.fp-costsheet li:first-child { border-top: 0; }
+.fp-costsheet li > span { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.fp-costsheet b { font-variant-numeric: tabular-nums; color: #0f172a; }
+.fp-costsheet em { border-radius: 99px; background: #fff7ed; padding: .02rem .45rem; font-size: .68rem; font-style: normal; font-weight: 750; color: #c2410c; }
+.fp-costsheet em.is-gain { background: #ecfdf5; color: #047857; }
+.fp-costsheet em.is-pending { background: #fff4dc; color: #9a5f00; }
+.fp-costsheet .is-sum { background: #f8fafc; font-weight: 750; }
+.fp-costsheet .is-net { background: #ecfdf5; font-weight: 800; color: #047857; }
+.fp-costsheet .is-net b { color: #047857; font-size: .95rem; }
+.fp-costsheet .is-net.is-neg { background: #fef2f2; color: #b91c1c; }
+.fp-costsheet .is-net.is-neg b { color: #b91c1c; }
+@media (max-width: 640px) {
+  .fp-sheet-table thead { display: none; }
+  .fp-sheet-table, .fp-sheet-table tbody, .fp-sheet-table tfoot { display: block; }
+  .fp-sheet-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .2rem .8rem; border-top: 1px solid #eef2f6; padding: .6rem .75rem; }
+  .fp-sheet-table tbody tr:first-child { border-top: 0; }
+  .fp-sheet-table tfoot tr { border-top: 2px solid #e2e8f0; background: #f8fafc; }
+  .fp-sheet-table td, .fp-sheet-table tfoot td { display: block; border: 0; background: none; padding: .1rem 0; text-align: left !important; }
+  .fp-sheet-table td::before { content: attr(data-label); display: block; font-size: .6rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+  .fp-sheet-table td.is-head { grid-column: 1 / -1; }
+  .fp-sheet-table td.is-head::before { content: none; }
+  .kn-table-wrap:has(.fp-sheet-table) { overflow: visible; }
+}

@@ -15,12 +15,16 @@ import {
   Download,
   Eye,
   EyeOff,
+  Factory,
+  Layers,
   FileCheck2,
   HandCoins,
   LayoutDashboard,
   Pencil,
   Plus,
   Receipt,
+  ReceiptIndianRupee,
+  TrendingUp,
   ShieldCheck,
   Smartphone,
   Truck,
@@ -68,16 +72,41 @@ import { MoneyAccountDialog } from "@/components/money-account-dialog";
 import { MoneyEntryDialog, type MoneyEntryPreset } from "@/components/money-entry-dialog";
 import { CashbookDialog, ChequeActionDialog, StatementDialog, TxnDetailsDialog, type ChequeAction, type PartyRef } from "./dialogs";
 import { ExpensesTab } from "./expenses-tab";
+import { FabricProfit } from "./fabric-profit";
+import { KnittingProfit } from "./knitting-profit";
 import { ExpenseDialog } from "@/components/expense-dialog";
+import { SalesRegister } from "../sales/sales-register";
+import { FinanceSection } from "../finance/finance-section";
 
-type Tab = "overview" | "accounts" | "entries" | "cheques" | "expenses" | "parties";
-const TABS: Array<{ value: Tab; label: string; icon: typeof Wallet }> = [
+type Tab = "overview" | "sales" | "accounts" | "entries" | "cheques" | "expenses" | "parties" | "profit" | "knitting" | "fabric";
+const TABS: Array<{ value: Tab; label: string }> = [
+  { value: "overview", label: "Overview" },
+  { value: "sales", label: "Sales" },
+  { value: "accounts", label: "Cash, bank & UPI" },
+  { value: "entries", label: "Entries" },
+  { value: "cheques", label: "Cheques" },
+  { value: "expenses", label: "Expenses" },
+  { value: "parties", label: "Who owes" },
+  { value: "profit", label: "Profit" },
+  { value: "knitting", label: "Knitting profit" },
+  { value: "fabric", label: "Fabric profit" },
+];
+/** The page's six tabs; "Money in & out" holds the entries, cheques and accounts. */
+const MONEY_TABS: Tab[] = ["entries", "cheques", "accounts"];
+const TOP: Array<{ value: Tab; label: string; icon: typeof Wallet }> = [
   { value: "overview", label: "Overview", icon: LayoutDashboard },
-  { value: "accounts", label: "Cash, bank & UPI", icon: Wallet },
-  { value: "entries", label: "Entries", icon: ClipboardList },
-  { value: "cheques", label: "Cheques", icon: FileCheck2 },
+  { value: "sales", label: "Sales", icon: ReceiptIndianRupee },
+  { value: "entries", label: "Money in & out", icon: ArrowLeftRight },
   { value: "expenses", label: "Expenses", icon: Receipt },
-  { value: "parties", label: "Textiles & distributors", icon: UsersRound },
+  { value: "parties", label: "Who owes", icon: UsersRound },
+  { value: "profit", label: "Profit", icon: TrendingUp },
+  { value: "knitting", label: "Knitting profit", icon: Factory },
+  { value: "fabric", label: "Fabric profit", icon: Layers },
+];
+const MONEY_SUB: Array<{ value: Tab; label: string }> = [
+  { value: "entries", label: "Entries" },
+  { value: "cheques", label: "Cheques" },
+  { value: "accounts", label: "Cash, bank & UPI" },
 ];
 const ACCOUNT_ICON: Record<AccountType, typeof Wallet> = { CASH: Banknote, BANK: Building2, UPI: Smartphone };
 const MODE_ICON: Record<PaymentMode, typeof Wallet> = { CASH: Banknote, UPI: Smartphone, BANK: Building2, CHEQUE: FileCheck2 };
@@ -138,6 +167,7 @@ export default function MoneyPage() {
   const tabParam = params.get("tab") as Tab | null;
   const tab: Tab = TABS.some((t) => t.value === tabParam) ? tabParam! : "overview";
   const setTab = (next: Tab) => router.replace(next === "overview" ? pathname : `${pathname}?tab=${next}`, { scroll: false });
+  const inMoney = MONEY_TABS.includes(tab);
 
   const summary = useApiQuery<MoneySummary>("/money/summary");
   const parties = useApiQuery<Parties>(tab === "parties" || tab === "overview" ? "/money/parties" : null);
@@ -302,7 +332,7 @@ export default function MoneyPage() {
   ];
 
   const textileColumns: ColumnDef<TextileParty>[] = [
-    { header: "Textile", id: "name", accessorFn: (r) => `${r.name} ${r.code} ${r.phone ?? ""}`, cell: ({ row }) => <div><Link href={`/masters/textiles/${row.original.textileId}`} className="customers-code text-left">{row.original.name}</Link><span className="block text-xs text-gray-400">{row.original.code}{row.original.active ? "" : " · inactive"}{row.original.phone ? ` · ${row.original.phone}` : ""}{row.original.lastActivity ? ` · last ${formatDate(row.original.lastActivity)}` : ""}</span></div> },
+    { header: "Textile", id: "name", accessorFn: (r) => `${r.name} ${r.code} ${r.phone ?? ""}`, cell: ({ row }) => <div><Link href={`/masters/parties?textile=${row.original.textileId}`} className="customers-code text-left">{row.original.name}</Link><span className="block text-xs text-gray-400">{row.original.code}{row.original.active ? "" : " · inactive"}{row.original.phone ? ` · ${row.original.phone}` : ""}{row.original.lastActivity ? ` · last ${formatDate(row.original.lastActivity)}` : ""}</span></div> },
     { header: "Billed", id: "billed", meta: { align: "right" }, accessorFn: (r) => r.billed, cell: ({ row }) => <span>{money(row.original.billed)}<span className="block text-xs text-gray-400">{row.original.bills} bill{row.original.bills === 1 ? "" : "s"}</span></span> },
     { header: "Received", id: "received", meta: { align: "right" }, accessorFn: (r) => r.received, cell: ({ row }) => <span className="text-emerald-700">{money(row.original.received)}{row.original.refunded > 0 && <span className="block text-xs text-gray-400">refunded {money(row.original.refunded)}</span>}</span> },
     { header: "Cheques to clear", id: "pending", meta: { align: "right" }, accessorFn: (r) => r.receiveChequesPending, cell: ({ getValue }) => (getValue<number>() > 0 ? <span className="text-blue-700">{money(getValue<number>())}</span> : <span className="text-gray-300">—</span>) },
@@ -342,32 +372,54 @@ export default function MoneyPage() {
       <div className="finance-page-header flex-wrap">
         <span className="finance-page-icon"><Wallet size={18} /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold md:text-xl">Money</h2>
-          <p className="text-xs text-gray-500">Cash, bank and UPI balances; money received on sales and paid to distributors; expenses, including machine costs and money given to staff; cheques until they clear; and what each textile and distributor owes.</p>
+          <h2 className="text-lg font-bold md:text-xl">Sales &amp; Money</h2>
+          <p className="text-xs text-gray-500">Bills, money in and out, expenses, who owes what, and profit: all in one place.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setEntry({ kind: "TRANSFER" })}><ArrowLeftRight size={15} /> Transfer</Button>
+          {inMoney && <Button variant="outline" onClick={() => setEntry({ kind: "TRANSFER" })}><ArrowLeftRight size={15} /> Transfer</Button>}
           <Button variant="outline" onClick={() => setExpenseOpen(true)}><Receipt size={15} /> Expense</Button>
           <Button variant="outline" onClick={() => setEntry({ kind: "PAYMENT" })}><ArrowUpCircle size={15} /> Money paid</Button>
-          <Button onClick={() => setEntry({ kind: "RECEIPT" })}><ArrowDownCircle size={15} /> Money received</Button>
+          <Button variant="outline" onClick={() => setEntry({ kind: "RECEIPT" })}><ArrowDownCircle size={15} /> Money received</Button>
+          <Button asChild><Link href="/sales/new"><Plus size={15} /> New sale</Link></Button>
         </div>
       </div>
 
-      <div className="finance-tabs" role="tablist" aria-label="Money sections">
-        {TABS.map(({ value, label, icon: Icon }) => (
-          <button key={value} type="button" role="tab" aria-selected={tab === value} className={cn(tab === value && "is-active")} onClick={() => setTab(value)}>
-            <Icon size={14} aria-hidden /> {label}
-            {value === "cheques" && s.cheques.received.count + s.cheques.issued.count > 0 && <span className="finance-tabs__count">{s.cheques.received.count + s.cheques.issued.count}</span>}
-          </button>
-        ))}
+      <div className="finance-tabs" role="tablist" aria-label="Sales and money">
+        {TOP.map(({ value, label, icon: Icon }) => {
+          const on = value === "entries" ? inMoney : tab === value;
+          return (
+            <button key={value} type="button" role="tab" aria-selected={on} className={cn(on && "is-active")} onClick={() => setTab(value)}>
+              <Icon size={14} aria-hidden /> {label}
+              {value === "entries" && s.cheques.received.count + s.cheques.issued.count > 0 && <span className="finance-tabs__count">{s.cheques.received.count + s.cheques.issued.count}</span>}
+            </button>
+          );
+        })}
       </div>
 
+      {inMoney && (
+        <div className="finance-tabs is-sub" role="tablist" aria-label="Money in and out">
+          {MONEY_SUB.map(({ value, label }) => (
+            <button key={value} type="button" role="tab" aria-selected={tab === value} className={cn(tab === value && "is-active")} onClick={() => setTab(value)}>
+              {label}
+              {value === "cheques" && s.cheques.received.count + s.cheques.issued.count > 0 && <span className="finance-tabs__count">{s.cheques.received.count + s.cheques.issued.count}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === "sales" && <SalesRegister embedded />}
+      {tab === "profit" && <FinanceSection embedded />}
+      {tab === "knitting" && <KnittingProfit />}
+      {tab === "fabric" && <FabricProfit />}
+
+      {tab === "overview" && (
       <div className="finance-stats grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         <Stat tone="received" icon={Wallet} label="Money in hand & bank" value={signed(s.balances.total)} note={`Cash ${money(s.balances.cash)} · Bank ${money(s.balances.bank)} · UPI ${money(s.balances.upi)}`} onClick={() => setTab("accounts")} />
         <Stat tone="outstanding" icon={HandCoins} label="To collect" value={money(s.parties.receivable)} note={`${s.parties.textilesDue} textile${s.parties.textilesDue === 1 ? "" : "s"} · ${s.parties.distributorsDue} distributor${s.parties.distributorsDue === 1 ? "" : "s"} owe`} onClick={() => setTab("parties")} />
         <Stat tone="expenses" icon={Truck} label="To pay distributors" value={money(s.parties.payable)} note={s.parties.advancePaid > 0 ? `${money(s.parties.advancePaid)} paid in advance` : `${s.parties.distributorsToPay} to pay`} onClick={() => { setPartyView("DISTRIBUTOR"); setTab("parties"); }} />
         <Stat tone="invoiced" icon={FileCheck2} label="Cheques to clear" value={money(s.cheques.received.amount)} note={`${s.cheques.received.count} received${s.cheques.issued.count ? ` · ${s.cheques.issued.count} issued (${money(s.cheques.issued.amount)})` : ""}`} onClick={() => setTab("cheques")} />
       </div>
+      )}
 
       {tab === "overview" && (
         <>

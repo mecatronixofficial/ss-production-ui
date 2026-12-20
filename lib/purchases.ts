@@ -5,7 +5,7 @@ import { todayInput, unitQty } from "@/lib/utils";
 export type PurchaseStatus = "ORDERED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED" | "CLOSED";
 export type PurchaseSupplier = { id: string; code: string; name: string; materialCategory?: string | null; millId?: string | null; partyType?: "DISTRIBUTOR" | "MILL" };
 export type PurchaseContext = { suppliers: PurchaseSupplier[]; mills?: PurchaseSupplier[]; warehouses: PurchaseWarehouse[] };
-export type PurchaseWarehouse = { id: string; code: string; name: string };
+export type PurchaseWarehouse = { id: string; code: string; name: string; isDefault?: boolean };
 export type PurchaseItem = {
   id: string;
   /** Given on the line's first receipt (01SS26…); null until then. */

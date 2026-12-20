@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loading } from "@/components/loading";
 import { ReceiveCheck } from "@/components/ui/receive-check";
-import { itemHref } from "../warehouses/item-details";
+import { itemHref } from "../item/item-details";
 import "../yarn-received/yarn-received.css";
 
 type Knit = { flowNo: string; fabric: string; mill: string | null; startedAt: string | null; done: boolean; yarnKg: number; fabricKg: number | null; colours: number };

@@ -1,15 +1,11 @@
 import {
   BarChart3,
-  Building2,
-  ClipboardList,
+  Droplets,
   Factory,
   FileText,
   Gauge,
   History,
-  Landmark,
   PackageCheck,
-  PackagePlus,
-  ReceiptIndianRupee,
   Settings,
   ShieldCheck,
   UserCog,
@@ -47,9 +43,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: "Overview",
     items: [
       { href: "/dashboard", label: "Dashboard", description: "Production batches, machines, stock, purchases, sales and money at a glance.", icon: Gauge, roles: MANAGERS },
-      { href: "/pi-details", label: "PI Details", description: "Yarn to delivery for each production code: colour lots, stage expenses, loss and remaining stock.", icon: ClipboardList, roles: ADMIN },
-      { href: "/warehouses", label: "Warehouses", description: "Stock in each warehouse, with every in and out movement. “View all warehouses” to add or edit them.", icon: Warehouse, roles: GODOWN },
-      { href: "/yarn-received", label: "Yarn Received", description: "Every yarn delivery by its mill DC: count, bags and weight; each count gets its own yarn code.", icon: PackagePlus, roles: GODOWN },
+      { href: "/warehouses", label: "Warehouses", description: "Yarn, grey fabric, finished fabric and materials: receive and deliver with challans, and track every code.", icon: Warehouse, roles: GODOWN },
     ],
   },
   {
@@ -58,28 +52,26 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/purchases", label: "Purchases", description: "Purchase orders from distributors and mills, with received material posted into inventory.", icon: PackageCheck, roles: ADMIN },
       { href: "/production", label: "Production", description: "Admins create production work and move it through each process; managers start and complete knitting tasks.", icon: Factory, roles: MANAGERS },
       { href: "/challans", label: "Challans", description: "Office copies of every delivery and received challan: search, filter by date and print anytime.", icon: FileText, roles: ADMIN },
-      { href: "/sales", label: "Sales", description: "Sell to distributors or textiles: bill, vehicle, and the warehouse verifies and dispatches.", icon: ReceiptIndianRupee, roles: ADMIN },
     ],
   },
   {
     title: "Stock & Assets",
     items: [
-      { href: "/masters/machines", label: "Machines", description: "Knitting machines, day and night: load yarn by code, take the fabric off into stock, with its cost.", icon: Wrench, roles: MANAGERS },
+      { href: "/masters/machines", label: "Knitting", description: "Start knitting with yarn and fabric details, enter fabric each Day or Night shift, and see reports by machine or by day.", icon: Wrench, roles: MANAGERS },
+      { href: "/dyeing", label: "Dyeing & Compacting", description: "Send grey fabric to a dyeing mill, enter the dyed weight (it goes on to compacting) and the finished weight into the finished fabric store, with the loss at every step.", icon: Droplets, roles: MANAGERS },
     ],
   },
   {
     title: "Masters",
     items: [
-      { href: "/masters/distributors", label: "Distributors & Textiles", description: "Distributors you buy from and textiles you sell to, with what each owes or is owed.", icon: PackageCheck, roles: ADMIN },
-      { href: "/masters/mills", label: "Mill Details", description: "Mill contact details, addresses and billing information.", icon: Building2, roles: ADMIN },
+      { href: "/masters/parties", label: "Parties", description: "Everyone you buy from, sell to or send production work to, in one list: pick a party to see its balance, sales, purchases and jobs.", icon: PackageCheck, roles: ADMIN },
       { href: "/masters/employees", label: "Employees", description: "Shop-floor staff, departments and shifts.", icon: UserCog, roles: ADMIN },
     ],
   },
   {
     title: "Finance & Reports",
     items: [
-      { href: "/money", label: "Money", description: "Record and track every rupee: cash, bank & UPI accounts, money received and paid, expenses, cheques, and who owes what.", icon: Wallet, roles: ADMIN },
-      { href: "/finance", label: "Finance", description: "Results for any period (read-only): earned vs spent, cash flow month by month, expense analysis and batch profit.", icon: Landmark, roles: ADMIN },
+      { href: "/money", label: "Sales & Money", description: "Sales bills, money received and paid, cash, bank & UPI, cheques, expenses, who owes what, profit, knitting profit and fabric profit (yarn to finished fabric), in one page.", icon: Wallet, roles: ADMIN },
       { href: "/reports", label: "Reports", description: "Ready reports for sales, party balances, production, purchases, stock, machines and money, with Excel and PDF export.", icon: BarChart3, roles: ADMIN },
     ],
   },
@@ -99,8 +91,16 @@ const ALL_ITEMS = NAV_SECTIONS.flatMap((section) => section.items);
 const EXTRA_ROUTES: Array<Pick<NavItem, "href" | "label" | "description" | "roles">> = [
   { href: "/track", label: "Production", description: "Renamed Production.", roles: ADMIN },
   { href: "/godown", label: "Warehouses", description: "Moved to Warehouses.", roles: GODOWN },
-  { href: "/masters/suppliers", label: "Distributors", description: "Renamed Distributors.", roles: ADMIN },
-  { href: "/masters/textiles", label: "Textiles", description: "A textile you sell to: bills, money received and what it owes.", roles: ADMIN },
+  { href: "/yarn-received", label: "Warehouses", description: "Moved to Warehouses → Yarn → Yarn received.", roles: GODOWN },
+  { href: "/masters/distributors", label: "Parties", description: "Moved to Parties.", roles: ADMIN },
+  { href: "/masters/suppliers", label: "Parties", description: "Moved to Parties.", roles: ADMIN },
+  { href: "/masters/mills", label: "Parties", description: "Moved to Parties.", roles: ADMIN },
+  { href: "/masters/textiles", label: "Parties", description: "Moved to Parties.", roles: ADMIN },
+  // Sales and Finance are tabs of Sales & Money; the sale form and bills stay under /sales (admins only).
+  { href: "/sales", label: "Sales & Money", description: "New sale, and each bill.", roles: ADMIN },
+  // PI details is a tab of Production; each PI's page stays under /pi-details (admins only).
+  { href: "/pi-details", label: "Production", description: "Moved to Production → PI details.", roles: ADMIN },
+  { href: "/finance", label: "Sales & Money", description: "Moved to Sales & Money → Profit.", roles: ADMIN },
   { href: "/notifications", label: "Notifications", description: "Production, stock, machine, purchase and delivery alerts.", roles: ALL },
   { href: "/profile", label: "My Profile", description: "Your account details, password and signed-in devices.", roles: ALL },
 ];

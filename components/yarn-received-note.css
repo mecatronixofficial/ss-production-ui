@@ -189,3 +189,9 @@
   .dln__label { min-width: 4.4rem; }
   .yrn__tab { font-size: .72rem; }
 }
+
+/* Fabric lines (dyeing / compacting challans): count, fabric names, DC no, colours under the party */
+.yrn__fabric { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; font-size: .72rem; font-weight: 500; }
+.yrn__fabric > span { display: flex; flex-wrap: wrap; gap: 0 .5rem; }
+.yrn__fabric i { min-width: 3.4rem; font-style: normal; font-weight: 700; text-transform: uppercase; font-size: .62rem; letter-spacing: .04em; opacity: .7; }
+.yrn__fabric em { font-style: normal; }

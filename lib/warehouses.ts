@@ -1,4 +1,22 @@
+import { useEffect } from "react";
+import type { Warehouse } from "@/lib/types";
 import { unitQty } from "@/lib/utils";
+
+/** The default warehouse of a list (set by admins on the Warehouse page), else its first active one. */
+export const defaultWarehouse = <W extends Pick<Warehouse, "id" | "active" | "isDefault">>(list: readonly W[] | undefined): W | undefined =>
+  list?.find((w) => w.isDefault && w.active !== false) ?? list?.find((w) => w.active !== false) ?? list?.[0];
+/** Its id, or "" for a form field. */
+export const defaultWarehouseId = (list: ReadonlyArray<Pick<Warehouse, "id" | "active" | "isDefault">> | undefined) => defaultWarehouse(list)?.id ?? "";
+
+/** Puts the default warehouse into an empty warehouse field once the list has loaded (and again if it is emptied). */
+export function useDefaultWarehouse(list: ReadonlyArray<Pick<Warehouse, "id" | "active" | "isDefault">> | undefined, value: string, set: (id: string) => void) {
+  const id = defaultWarehouseId(list);
+  useEffect(() => {
+    if (!value && id) set(id);
+    // `set` is a fresh closure each render; only the value and the default matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, id]);
+}
 
 /** A warehouse with the stock it holds now, from `/masters/warehouses/summary`. */
 export type WarehouseSummary = {
@@ -7,6 +25,7 @@ export type WarehouseSummary = {
   name: string;
   location: string | null;
   active: boolean;
+  isDefault: boolean;
   /** Net stock per unit, e.g. { KG: 1250.5 }. */
   totals: Record<string, number>;
   /** The same per material, e.g. { YARN: { KG: 2000 } }. */
@@ -14,6 +33,11 @@ export type WarehouseSummary = {
   itemCount: number;
   /** Open purchase orders being delivered here. */
   incomingOrders: number;
+  /** Stock in its stores now (yarn, grey fabric, finished fabric, materials), by store. */
+  stores: Array<{ section: string; items: number; kg: number; count: number }>;
+  /** Codes in stock across its stores, and their KG. */
+  storeItems: number;
+  storeKg: number;
   /** Has stock movements or receipts, so it can only be deactivated, not deleted. */
   used: boolean;
 };
