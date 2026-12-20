@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AlertTriangle, Building2, CheckCircle2, Cog, Eye, Globe2, MapPin, Phone, RotateCcw, Save, X } from "lucide-react";
@@ -16,6 +16,8 @@ import { Input } from "@/components/ui/input";
 import { InlineMessage } from "@/components/ui/inline-message";
 import { Loading } from "@/components/loading";
 import { ErrorState } from "@/components/page-state";
+import { NamesCard } from "./names-card";
+import "./names-card.css";
 
 type Company = {
   name: string;
@@ -335,7 +337,7 @@ export default function Settings() {
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-bold md:text-xl">Settings</h2>
-          <p className="text-xs text-gray-500">Company profile, tax identity and regional preferences.</p>
+          <p className="text-xs text-gray-500">Company profile, tax identity, regional preferences, fabric names and yarn counts.</p>
         </div>
         <div className="settings-page-actions">
           <p className="settings-saved-meta">
@@ -484,6 +486,10 @@ export default function Settings() {
           </form>
         </CardContent>
       </Card>
+
+      <Suspense fallback={null}>
+        <NamesCard />
+      </Suspense>
 
       {previewOpen && <PreviewDialog form={form} dirty={dirty} onClose={() => setPreviewOpen(false)} />}
     </div>

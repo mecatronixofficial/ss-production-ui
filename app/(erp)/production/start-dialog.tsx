@@ -58,7 +58,7 @@ export function StartDialog({ directory, flows, onClose, onStarted, knittingOnly
   flows: FabricFlow[];
   onClose: () => void;
   onStarted: (flow: FabricFlow) => void;
-  /** From the Machines page: own-mill knitting only (yarn, fabric details, machines), no process or mill choice. */
+  /** From the Knitting page: own-mill knitting only (yarn, fabric details, machines), no process or mill choice. */
   knittingOnly?: boolean;
   initial?: StartFrom;
 }) {
@@ -86,6 +86,9 @@ export function StartDialog({ directory, flows, onClose, onStarted, knittingOnly
   const dyed = useApiQuery<Stock[]>(`/inventory/balances${qs({ category: "DYED_FABRIC" })}`);
   const machineBoard = useApiQuery<KnitBoard>(process === "knitting" && millType === "OWN" ? "/knitting/board" : null);
   const { data: warehouses = [] } = useApiQuery<Warehouse[]>("/masters/warehouses");
+  // The fabric name master (Settings → Fabric names & yarn counts); a name typed that is not there is added on start.
+  const fabricNames = useApiQuery<Array<{ name: string; active: boolean }>>(process === "knitting" ? "/inventory/fabric-names" : null);
+  const fabricOptions = useMemo(() => (fabricNames.data ?? []).filter((n) => n.active).map((n) => n.name), [fabricNames.data]);
   const warehouseOf = new Map(warehouses.map((w) => [w.id, w]));
   const flowByCode = new Map(flows.map((flow) => [flow.flowNo, flow]));
   // Own-mill grey fabric is in stock under its machine runs' codes (…-KT01-R1).
@@ -345,7 +348,7 @@ export function StartDialog({ directory, flows, onClose, onStarted, knittingOnly
                             )}
                           </div>
                           <div className="grid gap-3 sm:grid-cols-3">
-                            <Field label="Fabric type" required><Input placeholder="Single jersey, Rib…" maxLength={120} value={t.fabricType} onChange={(e) => setType(index, { fabricType: e.target.value })} /></Field>
+                            <Field label="Fabric type" required><SearchableSelect placeholder="Pick or add: Single jersey, Rib…" options={fabricOptions} value={t.fabricType} onChange={(fabricType) => setType(index, { fabricType })} /></Field>
                             <Field label="Diameter" required><Input placeholder="e.g. 30 DIA" maxLength={40} value={t.fabricDiameter} onChange={(e) => setType(index, { fabricDiameter: e.target.value })} /></Field>
                             <Field label="GSM" hint="Optional"><Input inputMode="decimal" maxLength={20} placeholder="e.g. 180" value={t.fabricGsm} onChange={(e) => setType(index, { fabricGsm: e.target.value })} /></Field>
                             <Field label="Gauge (GG)" hint="Optional"><Input maxLength={40} placeholder="e.g. 24G" value={t.gg} onChange={(e) => setType(index, { gg: e.target.value })} /></Field>

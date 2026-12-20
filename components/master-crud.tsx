@@ -1,54 +1,25 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import * as Dialog from "@radix-ui/react-dialog";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Pencil, Plus, Power, Search, Trash2, X, type LucideIcon } from "lucide-react";
+import { Pencil, Plus, Power, Search, Trash2, type LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import { confirmDialog } from "@/lib/confirm-store";
-import { toast } from "@/lib/toast-store";
 import { useApiAction } from "@/lib/use-api-action";
 import { useApiQuery } from "@/lib/use-api-query";
 import { EDIT_PARAM, useNewParam } from "@/lib/use-new-param";
 import { cn } from "@/lib/utils";
 import { DataTable, serialColumn } from "./data-table";
+import { MasterFormDialog, type MasterField, type MasterProblem } from "./master-form-dialog";
 import { Loading } from "./loading";
 import { ErrorState } from "./page-state";
 import { Button } from "./ui/button";
-import { Field } from "./ui/field";
 import { Input } from "./ui/input";
 import { InlineMessage } from "./ui/inline-message";
 
-export type MasterField<F> = {
-  key: keyof F & string;
-  label: string;
-  type?: "text" | "email" | "tel" | "number" | "date" | "select";
-  options?: readonly string[];
-  /** Display text for a select option; the stored value is sent unchanged. */
-  optionLabel?: (value: string) => string;
-  required?: boolean;
-  placeholder?: string;
-  /** Short note shown beside the label, e.g. "Optional". */
-  hint?: string;
-  /** Heading the field is grouped under in the dialog form; consecutive fields with the same section share it. */
-  section?: string;
-  wide?: boolean;
-  /** Assigned by the server on create (e.g. an auto-numbered code): read-only and not sent when adding, editable when editing. */
-  generated?: boolean;
-  /** Longest value the API accepts. */
-  maxLength?: number;
-  /** Typed in capitals with spaces removed (codes, GSTIN, PAN). */
-  uppercase?: boolean;
-  /** Called with the new value when the field changes; returns other fields to fill (e.g. the state from a GSTIN). */
-  fills?: (value: string, form: Record<string, string>) => Record<string, string> | undefined;
-};
-
-/** A problem with the form, shown on the field it belongs to. */
-export type MasterProblem<F> = { key: keyof F & string; text: string } | null | undefined;
+export type { MasterField, MasterProblem } from "./master-form-dialog";
 
 type FormValues = Record<string, string>;
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Generic list + add/edit/delete screen for master data.
@@ -106,7 +77,7 @@ export function MasterCrud<T extends { id: string }, F extends FormValues>({
   activeField?: keyof T & string;
   /** Added to the "mark inactive" confirmation, e.g. what an inactive record can no longer be used for. */
   activeHint?: string;
-  /** Open Add / Edit in a modal window instead of the inline panel. */
+  /** Icon and caption for the Add / Edit window. */
   dialog?: { icon: LucideIcon; caption?: string };
   /** Page-specific checks run before saving (after required and email), mirroring the API's rules. */
   validate?: (form: F, context: { rows: T[]; editingId: string | null }) => MasterProblem<F>;
@@ -114,49 +85,13 @@ export function MasterCrud<T extends { id: string }, F extends FormValues>({
   headerActions?: (rows: T[]) => React.ReactNode;
 }) {
   const { data: rows, error, reload } = useApiQuery<T[]>(listEndpoint);
-  const [show, setShow] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // The Add / Edit window: null when closed, `{ row: null }` to add, `{ row }` to edit.
+  const [open, setOpen] = useState<{ row: T | null } | null>(null);
   const [filter, setFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
-  const [form, setForm] = useState<F>(blank);
-  // The field a validation message belongs to; cleared as soon as it is edited.
-  const [invalid, setInvalid] = useState<{ key: string; text: string } | null>(null);
-  const { message, setMessage, run, reject, busy } = useApiAction();
-  const dialogRef = useRef<HTMLDivElement>(null);
-  // Bumped whenever the panel opens or closes, so late defaults from an earlier Add are dropped.
-  const panelSession = useRef(0);
-  const locked = (field: MasterField<F>) => Boolean(field.generated && !editingId);
+  const { message, run } = useApiAction();
 
-  const closePanel = () => {
-    panelSession.current++;
-    setInvalid(null);
-    if (message?.error) setMessage(null);
-    setShow(false);
-    setEditingId(null);
-    setForm(blank);
-  };
-
-  const startAdd = () => {
-    const session = ++panelSession.current;
-    setInvalid(null);
-    setMessage(null);
-    setEditingId(null);
-    setForm(blank);
-    setShow(true);
-    loadDefaults?.()
-      .then((defaults) => {
-        if (panelSession.current !== session) return;
-        // Don't overwrite anything typed while the defaults were loading.
-        setForm((current) => {
-          const next = { ...current };
-          for (const [key, value] of Object.entries(defaults)) {
-            if (value !== undefined && current[key] === blank[key]) (next as FormValues)[key] = value;
-          }
-          return next;
-        });
-      })
-      .catch(() => {}); // The placeholder already says the value is assigned on save.
-  };
+  const startAdd = () => setOpen({ row: null });
 
   // Quick-create menu links here with `?new=1`.
   useNewParam(startAdd);
@@ -173,11 +108,6 @@ export function MasterCrud<T extends { id: string }, F extends FormValues>({
     router.replace(pathname, { scroll: false });
   }, [editParam, rows, canEdit, router, pathname]);
 
-  // Bring the form into view and focus its first field when it opens.
-  const focusPanel = useCallback((panel: HTMLFormElement | null) => {
-    panel?.querySelector<HTMLElement>("input:not(:disabled), select:not(:disabled)")?.focus();
-  }, []);
-
   // The action column is memoised, so it calls the latest handlers through a ref.
   const handlersRef = useRef({
     startEdit: (_row: T) => {},
@@ -185,14 +115,7 @@ export function MasterCrud<T extends { id: string }, F extends FormValues>({
     toggleActive: async (_row: T) => {},
   });
   handlersRef.current = {
-    startEdit: (row) => {
-      panelSession.current++;
-      setInvalid(null);
-      setMessage(null);
-      setEditingId(row.id);
-      setForm(toForm(row));
-      setShow(true);
-    },
+    startEdit: (row) => setOpen({ row }),
     remove: async (row) => {
       const ok = await confirmDialog({
         title: `Delete ${entity.toLowerCase()} “${describe(row)}”?`,
@@ -279,121 +202,6 @@ export function MasterCrud<T extends { id: string }, F extends FormValues>({
     ];
   }, [columns, canEdit, canDelete, activeField, prefix, describe]);
 
-  const save = async () => {
-    const missing = fields.find((f) => f.required && !locked(f) && !form[f.key]?.trim());
-    if (missing) {
-      setInvalid({ key: missing.key, text: `${missing.label} is required.` });
-      return reject(`${missing.label} is required.`, `Check ${entity.toLowerCase()}`);
-    }
-    const badEmail = fields.find((f) => f.type === "email" && form[f.key]?.trim() && !EMAIL.test(form[f.key].trim()));
-    if (badEmail) {
-      setInvalid({ key: badEmail.key, text: `Enter a valid ${badEmail.label.toLowerCase()}.` });
-      return reject(`Enter a valid ${badEmail.label.toLowerCase()}.`, `Check ${entity.toLowerCase()}`);
-    }
-    const badNumber = fields.find((f) => f.type === "number" && form[f.key]?.trim() && !Number.isFinite(Number(form[f.key].trim())));
-    if (badNumber) {
-      setInvalid({ key: badNumber.key, text: `${badNumber.label} must be a number.` });
-      return reject(`${badNumber.label} must be a number.`, `Check ${entity.toLowerCase()}`);
-    }
-    const problem = validate?.(form, { rows: rows ?? [], editingId });
-    if (problem) {
-      setInvalid(problem);
-      return reject(problem.text, `Check ${entity.toLowerCase()}`);
-    }
-    setInvalid(null);
-
-    // POST: omit empty optional fields. PATCH: send null so a cleared field is actually cleared.
-    const body: Record<string, unknown> = {};
-    for (const field of fields) {
-      if (locked(field)) continue;
-      const raw = form[field.key]?.trim() ?? "";
-      if (!raw) {
-        if (editingId && !field.required) body[field.key] = null;
-        continue;
-      }
-      body[field.key] = field.type === "number" ? Number(raw) : raw;
-    }
-    let created: Record<string, unknown> | undefined;
-    const ok = await run(
-      async () => {
-        if (editingId) await api(`${endpoint}/${editingId}`, { method: "PATCH", body: JSON.stringify(body) });
-        else created = await api<Record<string, unknown>>(endpoint, { method: "POST", body: JSON.stringify(body) });
-      },
-      editingId ? `${entity} updated.` : undefined,
-    );
-    if (ok && !editingId) {
-      // Name the value the server actually assigned; it can differ from the preview if someone else saved first.
-      const generated = fields.find((f) => f.generated && created?.[f.key]);
-      const text = generated ? `${entity} created with ${generated.label.toLowerCase()} ${String(created![generated.key])}.` : `${entity} created.`;
-      setMessage({ text, error: false });
-      toast.success(text);
-    }
-    if (ok) {
-      closePanel();
-      void reload();
-      onChanged?.();
-    }
-  };
-
-  const setField = (key: string, raw: string) => {
-    const field = fields.find((f) => f.key === key);
-    const value = field?.uppercase ? raw.toUpperCase().replace(/\s/g, "") : raw;
-    setForm((current) => ({ ...current, [key]: value, ...field?.fills?.(value, current) }));
-    setInvalid((current) => (current?.key === key ? null : current));
-  };
-
-  const renderField = (field: MasterField<F>) => {
-    const fieldError = invalid?.key === field.key ? invalid.text : undefined;
-    return (
-      <Field
-        key={field.key}
-        label={field.required && !locked(field) ? `${field.label} *` : field.label}
-        hint={locked(field) ? "Assigned on save" : field.hint}
-        error={fieldError}
-        className={cn(field.wide && (dialog ? "sm:col-span-2" : "md:col-span-2"))}
-      >
-        {field.type === "select" ? (
-          <select
-            className="erp-input"
-            value={form[field.key]}
-            aria-invalid={Boolean(fieldError)}
-            onChange={(e) => setField(field.key, e.target.value)}
-          >
-            {!field.required && <option value="">—</option>}
-            {/* Keep legacy values that aren't in the option list selectable. */}
-            {[...(field.options ?? []), ...(form[field.key] && !field.options?.includes(form[field.key]) ? [form[field.key]] : [])].map((option) => (
-              <option key={option} value={option}>
-                {field.optionLabel?.(option) ?? option}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <Input
-            type={field.type ?? "text"}
-            value={form[field.key]}
-            placeholder={field.placeholder}
-            maxLength={field.maxLength}
-            className={cn(field.uppercase && "uppercase tracking-wide")}
-            required={field.required && !locked(field)}
-            disabled={locked(field)}
-            aria-invalid={Boolean(fieldError)}
-            onChange={(e) => setField(field.key, e.target.value)}
-          />
-        )}
-      </Field>
-    );
-  };
-
-  // Consecutive fields with the same `section` share one heading in the dialog.
-  const sections: Array<{ title?: string; fields: MasterField<F>[] }> = [];
-  for (const field of fields) {
-    const last = sections[sections.length - 1];
-    if (last && last.title === field.section) last.fields.push(field);
-    else sections.push({ title: field.section, fields: [field] });
-  }
-  // Title the edit window with the saved name, not the one being typed.
-  const editingRow = editingId ? rows?.find((row) => row.id === editingId) : undefined;
-
   if (!rows && error) return <ErrorState message={error} onRetry={() => void reload()} />;
   if (!rows) return <Loading />;
 
@@ -433,100 +241,30 @@ export function MasterCrud<T extends { id: string }, F extends FormValues>({
           </Button>
         </div>
       </div>
-      <InlineMessage message={dialog && show ? null : message} />
+      <InlineMessage message={open ? null : message} />
       {typeof summary === "function" ? summary(rows) : summary}
-      {show && !dialog && (
-        <form
-          ref={focusPanel}
-          noValidate
-          className={`${prefix}-add-panel`}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
+      {open && (
+        <MasterFormDialog<T, F>
+          prefix={prefix}
+          entity={entity}
+          endpoint={endpoint}
+          fields={fields}
+          blank={blank}
+          toForm={toForm}
+          describe={describe}
+          editing={open.row}
+          rows={rows}
+          loadDefaults={loadDefaults}
+          validate={validate}
+          icon={dialog?.icon ?? Plus}
+          caption={dialog?.caption}
+          onClose={() => setOpen(null)}
+          onSaved={() => {
+            setOpen(null);
+            void reload();
+            onChanged?.();
           }}
-        >
-          <div className={`${prefix}-add-panel__header`}>
-            <h3>{editingId ? `Edit ${entity}` : `Add ${entity}`}</h3>
-            <button type="button" className={`${prefix}-add-panel__close`} onClick={closePanel} aria-label="Close">
-              <X size={16} />
-            </button>
-          </div>
-          <div className="grid gap-3 md:grid-cols-3">
-            {fields.map(renderField)}
-            <div className="flex items-end">
-              <Button type="submit" className={`${prefix}-save-btn w-full`} disabled={busy}>
-                {busy ? "Saving..." : editingId ? `Update ${entity}` : `Save ${entity}`}
-              </Button>
-            </div>
-          </div>
-        </form>
-      )}
-      {show && dialog && (
-        <Dialog.Root open onOpenChange={(open) => !open && !busy && closePanel()}>
-          <Dialog.Portal>
-            <Dialog.Overlay className="users-dialog__overlay" />
-            <Dialog.Content
-              ref={dialogRef}
-              className={`users-dialog master-dialog ${prefix}-dialog`}
-              aria-describedby={dialog.caption ? "master-dialog-caption" : undefined}
-              onOpenAutoFocus={(event) => {
-                // Start at the first empty field (the name, once a code is suggested) rather than the close button.
-                event.preventDefault();
-                const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input:not(:disabled), select:not(:disabled)") ?? []);
-                (controls.find((control) => !control.value) ?? controls[0])?.focus();
-              }}
-            >
-              <div className="users-dialog__head">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="master-dialog__icon">
-                    <dialog.icon size={17} aria-hidden />
-                  </span>
-                  <div className="min-w-0">
-                    <Dialog.Title className="master-dialog__title truncate">
-                      {editingId && editingRow ? `Edit ${entity.toLowerCase()} · ${describe(editingRow)}` : `Add ${entity.toLowerCase()}`}
-                    </Dialog.Title>
-                    {dialog.caption && (
-                      <Dialog.Description id="master-dialog-caption" className="text-xs text-gray-500">
-                        {dialog.caption}
-                      </Dialog.Description>
-                    )}
-                  </div>
-                </div>
-                <Dialog.Close className="users-dialog__close" aria-label="Close" disabled={busy}>
-                  <X size={16} />
-                </Dialog.Close>
-              </div>
-              <form
-                noValidate
-                className="users-dialog__body"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void save();
-                }}
-              >
-                {message?.error && (
-                  <p className="master-dialog__alert" role="alert">
-                    {message.text}
-                  </p>
-                )}
-                {sections.map((group, index) => (
-                  <section key={group.title ?? index} className="master-dialog__section">
-                    {group.title && <h4 className="master-dialog__section-title">{group.title}</h4>}
-                    <div className="grid gap-3 sm:grid-cols-2">{group.fields.map(renderField)}</div>
-                  </section>
-                ))}
-                <div className="users-dialog__foot items-center">
-                  <Button type="button" variant="outline" onClick={closePanel} disabled={busy}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" className={`${prefix}-save-btn`} disabled={busy}>
-                    {busy ? "Saving..." : editingId ? "Save changes" : `Add ${entity.toLowerCase()}`}
-                  </Button>
-                </div>
-              </form>
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+        />
       )}
       <DataTable
         data={activeField && statusFilter !== "all" ? rows.filter((r) => Boolean(r[activeField]) === (statusFilter === "active")) : rows}

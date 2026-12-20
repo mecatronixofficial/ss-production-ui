@@ -181,3 +181,10 @@
   .yarn-sheet__head { display: block; border-bottom: 2px solid #000; background: none; text-align: center; }
   .yarn-sheet__head .yarn-sheet__title { text-align: center; font-size: 13pt; }
 }
+
+/* One count on the DC: yarn count, no of bags, weight and price, each with its own label. */
+.yarn-count { border-radius: 12px; padding: 10px 12px; background: #fff; border: 1px solid #f0dfbf; }
+.yarn-count__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: .7rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #8a6a35; }
+.yarn-count__fields { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.yarn-count__fields.has-price { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { .yarn-count__fields.has-price { grid-template-columns: 1fr 1fr; } }

@@ -1,0 +1,52 @@
+/* Settings → Fabric names & yarn counts: add, correct, hide and delete the names the forms offer. */
+.yc { display: flex; flex-direction: column; gap: .8rem; }
+.yc__total { flex: 0 0 auto; border-radius: 999px; background: #eef4f8; padding: .15rem .6rem; font-size: .72rem; font-weight: 700; color: #1b3c55; }
+.yc__add { display: flex; gap: .5rem; }
+.yc__add input { flex: 1; text-transform: uppercase; }
+.yc__note { margin-top: -.4rem; font-size: .74rem; font-weight: 600; color: #b45309; }
+.yc__note.is-error { color: #be123c; }
+.yc__tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.yc__find { display: flex; flex: 1; min-width: 12rem; align-items: center; gap: .4rem; border: 1px solid #e3e9f0; border-radius: 10px; padding: .35rem .6rem; color: #94a3b8; }
+.yc__find input { width: 100%; border: 0; outline: 0; background: none; font-size: .82rem; color: #1f2937; }
+.yc__toggle { display: inline-flex; align-items: center; gap: .3rem; border-radius: 999px; padding: .3rem .7rem; font-size: .74rem; font-weight: 700; color: #475569; }
+.yc__toggle:hover, .yc__toggle[aria-pressed="true"] { background: #eef4f8; color: #1b3c55; }
+.yc__grid { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
+.yc__item {
+  position: relative;
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  overflow: hidden;
+  border: 1px solid #e3e9f0; border-radius: 12px;
+  background: linear-gradient(180deg, #fff, #f8fbfd);
+  padding: .55rem .6rem .55rem .9rem;
+}
+.yc__item::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: #f59e0b; }
+.yc__item.is-hidden { opacity: .55; }
+.yc__item.is-hidden::before { background: #cbd5e1; }
+.yc__name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .86rem; color: #1b3c55; }
+.yc__item small { display: block; font-size: .7rem; color: #64748b; }
+.yc__actions { display: flex; flex: 0 0 auto; gap: .15rem; opacity: .55; transition: opacity .15s; }
+.yc__item:hover .yc__actions, .yc__item:focus-within .yc__actions { opacity: 1; }
+.yc__icon { display: grid; width: 1.7rem; height: 1.7rem; place-items: center; border-radius: 8px; color: #475569; }
+.yc__icon:hover { background: #e6eef4; color: #1b3c55; }
+.yc__icon:disabled { opacity: .4; }
+.yc__icon.is-ok { color: #047857; }
+.yc__edit { display: flex; flex: 1; align-items: center; gap: .2rem; }
+.yc__edit input { min-width: 0; flex: 1; border: 1px solid #93c5fd; border-radius: 8px; padding: .25rem .45rem; font-size: .84rem; font-weight: 700; text-transform: uppercase; outline: none; }
+.yc__empty { border: 1px dashed #d6dee7; border-radius: 12px; padding: 1rem; text-align: center; font-size: .8rem; color: #94a3b8; }
+@media (hover: none) { .yc__actions { opacity: 1; } }
+.yc__return {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem;
+  border: 1px solid #bfdbfe; border-radius: 12px; background: #eff6ff; padding: .55rem .8rem;
+  font-size: .78rem; color: #1e3a5f;
+}
+.yc__return button { display: inline-flex; align-items: center; gap: .3rem; border-radius: 999px; background: #fff; padding: .25rem .7rem; font-weight: 700; color: #1b3c55; box-shadow: inset 0 0 0 1px #bfdbfe; }
+.yc__return button:hover { background: #dbeafe; }
+/* Tabs: fabric names | yarn counts */
+.yc__tabs { display: inline-flex; align-self: flex-start; gap: .25rem; border-radius: 999px; background: #f1f5f9; padding: .25rem; }
+.yc__tabs button { display: inline-flex; align-items: center; gap: .4rem; border-radius: 999px; padding: .4rem .9rem; font-size: .8rem; font-weight: 700; color: #64748b; }
+.yc__tabs button:hover { color: #1b3c55; }
+.yc__tabs button[aria-selected="true"] { background: #fff; color: #1b3c55; box-shadow: 0 4px 12px -8px rgba(15, 35, 55, .6); }
+.yc__tabs b { border-radius: 999px; background: #e2e8f0; padding: 0 .45rem; font-size: .68rem; }
+.yc__tabs button[aria-selected="true"] b { background: #1b3c55; color: #fff; }
+.yc__grid.is-fabric .yc__item::before { background: #0f8a7e; }
+.yc__icon.is-danger:hover { background: #ffe4e6; color: #be123c; }

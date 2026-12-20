@@ -38,7 +38,7 @@ export default function SalePage() {
   const [receiving, setReceiving] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const back = <Link href="/sales" className="purchases-back-link"><ArrowLeft size={15} /> Sales</Link>;
+  const back = <Link href="/money?tab=sales" className="purchases-back-link"><ArrowLeft size={15} /> Sales</Link>;
   if (!sale) return error ? <div className="inventory-list-page">{back}<ErrorState message={error} onRetry={() => void reload()} /></div> : <Loading />;
 
   const editable = sale.status === "PENDING" || sale.status === "REJECTED";
@@ -166,7 +166,7 @@ export default function SalePage() {
                 return (
                   <tr key={item.id}>
                     <td className="px-3 py-2">
-                      <Link href={`/warehouses/item?code=${encodeURIComponent(item.itemCode)}&warehouse=${sale.warehouseId}`} className="customers-code">{item.itemCode}</Link>
+                      <Link href={`/item?code=${encodeURIComponent(item.itemCode)}&warehouse=${sale.warehouseId}`} className="customers-code">{item.itemCode}</Link>
                       <span className="mt-0.5 block text-xs text-gray-500">{item.itemName} · {humanize(item.category)}{item.lotNo ? ` · lot ${item.lotNo}` : ""}</span>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{qtyText(Number(item.quantity), item.unit)}</td>
@@ -238,9 +238,9 @@ export default function SalePage() {
           <h3 className="text-sm font-bold text-[#1b3c55]">Party</h3>
           <dl className="grid gap-x-4 gap-y-2.5 text-sm sm:grid-cols-2">
             <div><dt className="erp-label">{PARTY_LABEL[sale.partyType]}</dt><dd className="font-medium">{sale.supplier ? (
-              <Link href={`/masters/distributors/${sale.supplier.id}`} className="text-[#1b3c55] hover:underline">{sale.supplier.code} · {sale.partyName}</Link>
+              <Link href={`/masters/parties?distributor=${sale.supplier.id}`} className="text-[#1b3c55] hover:underline">{sale.supplier.code} · {sale.partyName}</Link>
             ) : sale.textile ? (
-              <Link href={`/masters/textiles/${sale.textile.id}`} className="text-[#1b3c55] hover:underline">{sale.textile.code} · {sale.partyName}</Link>
+              <Link href={`/masters/parties?textile=${sale.textile.id}`} className="text-[#1b3c55] hover:underline">{sale.textile.code} · {sale.partyName}</Link>
             ) : (
               sale.partyName
             )}</dd></div>

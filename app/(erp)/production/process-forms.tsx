@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowRight, Building2, CheckCircle2, FileText, Trash2, UserRound } from "lucide-react";
 import { api, qs } from "@/lib/api";
 import { confirmDialog } from "@/lib/confirm-store";
+import { defaultWarehouseId, useDefaultWarehouse } from "@/lib/warehouses";
 import type { Warehouse } from "@/lib/types";
 import { useApiQuery } from "@/lib/use-api-query";
 import { cn, gsmText, kg, money, toNumber } from "@/lib/utils";
@@ -233,7 +234,7 @@ export function StartProcessForm({ flow, process, directory, saving, run, fromWa
   const ours = (code: string) => code === flow.flowNo || (dyeing && code.startsWith(`${flow.flowNo}-R`));
   const rows = (stock.data ?? []).filter((row) => ours(row.itemCode) && row.unit === "KG" && row.balanceKg > EMPTY);
   const rowKey = (row: { itemCode: string; warehouseId: string }) => `${row.itemCode}|${row.warehouseId}`;
-  const chosen = rows.find((row) => rowKey(row) === f.warehouseId) ?? (rows.length === 1 ? rows[0] : undefined);
+  const chosen = rows.find((row) => rowKey(row) === f.warehouseId) ?? (rows.length === 1 ? rows[0] : rows.find((row) => row.warehouseId === defaultWarehouseId(warehouses)));
   const weight = fromWarehouse ? chosen?.balanceKg ?? null : dyeing ? greyToDye(flow) : sentKg;
 
   const problem =
@@ -358,6 +359,8 @@ export function DyeingForm({ flow, directory, saving, run, onFilesChanged, showP
   const [sale, setSale] = useState<PartyDraft>(() => (flow.dyeingDestination === "PARTY" ? partySale(flow) : { party: "", amount: "", deliveryCost: "" }));
   // Grey fabric dyeing didn't use, back into a warehouse (a lot's under its knitting batch's code).
   const [balance, setBalance] = useState({ kg: flow.dyeingBalanceKg ? String(flow.dyeingBalanceKg) : "", warehouseId: "" });
+  useDefaultWarehouse(warehouses, f.warehouseId, (id) => setF((c) => ({ ...c, warehouseId: id })));
+  useDefaultWarehouse(warehouses, balance.warehouseId, (id) => setBalance((c) => ({ ...c, warehouseId: id })));
   const received = numeric(f.received);
   const output = numeric(f.output);
   const receivedCheck = feedback(flow.dyeingDeliveryKg, f.received);
@@ -510,6 +513,8 @@ export function CompactingForm({ flow, directory, saving, run, onFilesChanged, s
   const [rolls, setRolls] = useState(flow.rollCount !== null ? String(flow.rollCount) : "");
   // Dyed fabric compacting didn't use, back into a warehouse under the batch's code.
   const [balance, setBalance] = useState({ kg: flow.compactingBalanceKg ? String(flow.compactingBalanceKg) : "", warehouseId: "" });
+  useDefaultWarehouse(warehouses, toStore, setToStore);
+  useDefaultWarehouse(warehouses, balance.warehouseId, (id) => setBalance((c) => ({ ...c, warehouseId: id })));
   const [f, setF] = useState({
     finishedDate: flow.compactingFinishedAt ? localDate(flow.compactingFinishedAt) : entryDate(flow.compactingDate),
     received: String(flow.compactingReceivedKg ?? flow.compactingDeliveryKg ?? ""),
@@ -664,7 +669,7 @@ export function KnittingForm({ flow, directory, saving, run, onFilesChanged, sho
   const runs = flow.knittingRuns ?? [];
   const onMachines = runs.filter((r) => r.status === "RUNNING");
   const knittedOnMachines = runs.reduce((sum, r) => sum + toNumber(r.outputKg ?? 0), 0);
-  // Rolls entered day by day on the Machines page (null when none are entered there).
+  // Rolls entered day by day on the Knitting page (null when none are entered there).
   const rollsOnMachines = runs.some((r) => r.rollCount !== null && r.rollCount !== undefined) ? runs.reduce((sum, r) => sum + (r.rollCount ?? 0), 0) : null;
   const machinesBusy = own && onMachines.length > 0;
   const machineRuns = useApiQuery<KnitRun[]>(machinesBusy ? "/knitting/runs" : null);
@@ -700,6 +705,7 @@ export function KnittingForm({ flow, directory, saving, run, onFilesChanged, sho
     ll: flow.knittingLl ?? "",
   });
   const set = (changes: Partial<typeof f>) => setF((current) => ({ ...current, ...changes }));
+  useDefaultWarehouse(warehouses, f.warehouseId, (id) => setF((c) => ({ ...c, warehouseId: id })));
   const toWarehouse = f.destination === "WAREHOUSE";
   const toParty = f.destination === "PARTY";
   const toNextProcess = f.destination === "NEXT_PROCESS";
@@ -844,11 +850,11 @@ export function KnittingForm({ flow, directory, saving, run, onFilesChanged, sho
       before={
         own && runs.length > 0 ? (
           <div className="pform__note">
-            <b>{kg(knittedOnMachines)}</b> knitted on {runs.length} machine run{runs.length === 1 ? "" : "s"} ({runs.map((r) => `${r.machine.code}${r.status === "RUNNING" ? " running" : ""}`).join(", ")}), entered day by day on the Machines page.{" "}
+            <b>{kg(knittedOnMachines)}</b> knitted on {runs.length} machine run{runs.length === 1 ? "" : "s"} ({runs.map((r) => `${r.machine.code}${r.status === "RUNNING" ? " running" : ""}`).join(", ")}), entered day by day on the Knitting page.{" "}
             {machinesBusy ? (singleMachine ? "Enter Fabric made and Rolls below. The machine entry is filled automatically, and the machine stops when you save." : "Running machines will stop when this form is saved. Enter production for each machine below.") : <Link href="/masters/machines?view=tasks" className="font-semibold underline">Open Machines</Link>}
           </div>
         ) : own && knitting ? (
-          <div className="pform__note">No machine yet: put {flow.flowNo} on machines from the <Link href="/masters/machines?view=tasks" className="font-semibold underline">Machines</Link> page. Their KG and rolls are entered there each day.</div>
+          <div className="pform__note">No machine yet: put {flow.flowNo} on machines from the <Link href="/masters/machines?view=tasks" className="font-semibold underline">Knitting</Link> page. Their KG and rolls are entered there each day.</div>
         ) : null
       }
       problem={problem}
@@ -887,7 +893,7 @@ export function KnittingForm({ flow, directory, saving, run, onFilesChanged, sho
           label="Rolls"
           required
           hint={machinesBusy ? "Enter the total rolls made" : own && rollsOnMachines !== null ? `${rollsOnMachines} entered on Machines` : "Grey fabric rolls"}
-          warning={!machinesBusy && own && rollsOnMachines !== null && f.rolls.trim() !== "" && Number(f.rolls) !== rollsOnMachines ? `The Machines page has ${rollsOnMachines} rolls; a new day entry there sets it back.` : undefined}
+          warning={!machinesBusy && own && rollsOnMachines !== null && f.rolls.trim() !== "" && Number(f.rolls) !== rollsOnMachines ? `The Knitting page has ${rollsOnMachines} rolls; a new day entry there sets it back.` : undefined}
         >
           <Input type="number" min="1" step="1" inputMode="numeric" value={rollsValue} onChange={(e) => machinesBusy ? setManualRolls(e.target.value) : set({ rolls: e.target.value })} />
         </Field>
@@ -956,6 +962,7 @@ export function DeliveryForm({ flow, saving, run, onFilesChanged, onChallan, par
   const delivered = flow.finalDeliveredKg ?? 0;
   const [f, setF] = useState(() => ({ toParty: true, party: "", warehouseId: "", date: entryDate(flow.compactingFinishedAt ?? flow.compactingDate), weight: left > EMPTY ? String(Math.round(left * 1000) / 1000) : "", rolls: "", amount: "", expense: "", notes: "" }));
   const set = (changes: Partial<typeof f>) => setF((current) => ({ ...current, ...changes }));
+  useDefaultWarehouse(warehouses, f.warehouseId, (id) => setF((c) => ({ ...c, warehouseId: id })));
   const weight = numeric(f.weight);
   const challanOf = (d: FlowDelivery) => (flow.challans ?? []).find((c) => c.handOff === `DELIVERY:${d.id}`);
 

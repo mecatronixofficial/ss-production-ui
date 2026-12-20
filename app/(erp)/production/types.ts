@@ -149,7 +149,7 @@ export type FabricFlow = {
   plannedFabricKg: number | null;
   /** Knitted total weight. */
   knittingDeliveryKg: number | null;
-  /** The grey fabric's rolls from knitting (kept in step with the Machines page's day entries for own-mill work). */
+  /** The grey fabric's rolls from knitting (kept in step with the Knitting page's day entries for own-mill work). */
   knittingBagCount: number | null;
   knittingDeliveryPlace: string | null;
   knittingDestination: ProcessDeliveryDestination;

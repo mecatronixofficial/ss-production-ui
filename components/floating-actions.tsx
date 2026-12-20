@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ArrowUp, Building2, Factory, PackageCheck, Plus, ReceiptIndianRupee, ShoppingCart, Warehouse, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowUp, Factory, PackageCheck, Plus, ReceiptIndianRupee, ShoppingCart, Truck, Warehouse, Wrench, type LucideIcon } from "lucide-react";
 import { ADMIN_ROLES, canAccess, GODOWN_EDIT_ROLES } from "@/lib/navigation";
 import type { Role } from "@/lib/types";
 import { newHref } from "@/lib/use-new-param";
@@ -17,9 +17,9 @@ const QUICK_ACTIONS: QuickAction[] = [
   { href: "/sales/new", label: "Sale", caption: "Bill a distributor or textile", icon: ReceiptIndianRupee, roles: ADMIN_ROLES },
   { href: newHref("/purchases"), label: "Purchase Order", caption: "Order yarn or material from a distributor or mill", icon: ShoppingCart },
   { href: newHref("/masters/machines"), label: "Machine", caption: "Register a machine", icon: Wrench },
-  { href: newHref("/masters/distributors"), label: "Distributor", caption: "Add a distributor", icon: PackageCheck },
-  { href: newHref("/warehouses"), label: "Stock Entry", caption: "Yarn or fabric in / out", icon: Warehouse, roles: GODOWN_EDIT_ROLES },
-  { href: "/warehouses?warehouse=all&new=1", label: "Warehouse", caption: "Add a warehouse", icon: Building2, roles: ADMIN_ROLES },
+  { href: newHref("/masters/parties"), label: "Party", caption: "Add a party to buy from, sell to or send work", icon: PackageCheck },
+  { href: "/warehouses?receive=1", label: "Receive", caption: "Into the warehouse, with a received challan", icon: Warehouse, roles: GODOWN_EDIT_ROLES },
+  { href: "/warehouses?deliver=1", label: "Deliver", caption: "Out of the warehouse, with a delivery challan", icon: Truck, roles: GODOWN_EDIT_ROLES },
 ];
 
 const SHOW_TOP_AFTER = 400;

@@ -303,7 +303,7 @@ export default function PurchasesPage() {
   };
   const retry = () => void load();
 
-  // Deliver to the yarn warehouse by default; keep a choice unless it was deactivated or deleted meanwhile.
+  // Deliver to the default warehouse (else the yarn one); keep a choice unless it was deactivated or deleted meanwhile.
   const context = contextQuery.data;
   useEffect(() => {
     if (!context) return;
@@ -312,7 +312,7 @@ export default function PurchasesPage() {
       supplierId: suppliers.some((supplier) => supplier.id === current.supplierId) ? current.supplierId : "",
       warehouseId: context.warehouses.some((warehouse) => warehouse.id === current.warehouseId)
         ? current.warehouseId
-        : context.warehouses.find((warehouse) => warehouse.code.includes("YARN"))?.id || context.warehouses[0]?.id || "",
+        : context.warehouses.find((warehouse) => warehouse.isDefault)?.id || context.warehouses.find((warehouse) => warehouse.code.includes("YARN"))?.id || context.warehouses[0]?.id || "",
     }));
   }, [context, suppliers]);
 

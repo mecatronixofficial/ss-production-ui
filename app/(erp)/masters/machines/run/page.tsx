@@ -15,7 +15,7 @@ import { Empty } from "@/components/empty";
 import { Loading } from "@/components/loading";
 import { ErrorState } from "@/components/page-state";
 import { Button } from "@/components/ui/button";
-import { itemHref } from "../../../warehouses/item-details";
+import { itemHref } from "../../../item/item-details";
 import { DayEntryDialog, FinishRunDialog, MoveRunDialog } from "../run-dialogs";
 import { Figure } from "../knit-dialog";
 import { currentShift, daysOnMachine, fabricSpec, machineHref, shiftText, type KnitContext, type KnitRun } from "../types";
@@ -50,7 +50,7 @@ function RunPage() {
     return (
       <div className="knit-page space-y-4">
         {back}
-        <Empty title={code ? `No knitting run ${code}` : "No run code given"} description="It may have been cancelled. Open a run from the Machines page." />
+        <Empty title={code ? `No knitting run ${code}` : "No run code given"} description="It may have been cancelled. Open a run from the Knitting page." />
       </div>
     );
   }
@@ -62,7 +62,7 @@ function RunPage() {
   // The task's other runs: where its work went before or after this machine.
   const sameTask = run.productionFlow ? run.productionFlow.knittingRuns.filter((r) => r.id !== run.id) : [];
 
-  /** Confirms, calls the API, then either reloads or (when the run is gone) returns to the Machines page. */
+  /** Confirms, calls the API, then either reloads or (when the run is gone) returns to the Knitting page. */
   const act = async (confirm: Parameters<typeof confirmDialog>[0], action: () => Promise<unknown>, done: string, leave = false) => {
     if (!(await confirmDialog(confirm))) return;
     setBusy(true);

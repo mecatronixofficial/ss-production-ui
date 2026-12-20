@@ -50,7 +50,7 @@ function hrefFor(hit: Hit, admin: boolean) {
   switch (hit.kind) {
     case "item":
     case "batch":
-      return `/warehouses/item?code=${code}`;
+      return `/item?code=${code}`;
     case "run":
       return `/masters/machines/run?code=${code}`;
     case "machine":
@@ -62,13 +62,13 @@ function hrefFor(hit: Hit, admin: boolean) {
     case "receipt":
       return `/challans?tab=received&open=${hit.key}`;
     case "challan":
-      return admin ? `/challans?tab=warehouse&open=${hit.key}` : "/warehouses?view=bills";
+      return admin ? `/challans?tab=warehouse&open=${hit.key}` : "/warehouses";
     case "distributor":
-      return `/masters/distributors/${hit.key}`;
+      return `/masters/parties?distributor=${hit.key}`;
     case "textile":
-      return `/masters/textiles/${hit.key}`;
+      return `/masters/parties?textile=${hit.key}`;
     case "warehouse":
-      return `/warehouses${qs({ warehouse: hit.key })}`;
+      return "/warehouses";
   }
 }
 
@@ -175,7 +175,8 @@ export function GlobalSearch({ role }: { role: Role }) {
       const pick = results[active] ?? results[0];
       if (pick) go(pick.href);
       // A full code typed with no match yet (e.g. still loading): open its details.
-      else if (q.length >= 2) go(`/warehouses/item?code=${encodeURIComponent(q)}`);
+      else if (/^(YN|GF|FF|MT)\d{2}-\d+$/i.test(q)) go(`/warehouses/track?code=${encodeURIComponent(q.toUpperCase())}`);
+      else if (q.length >= 2) go(`/item?code=${encodeURIComponent(q)}`);
     } else if (e.key === "Escape") {
       setOpen(false);
       input.current?.blur();
@@ -236,7 +237,7 @@ export function GlobalSearch({ role }: { role: Role }) {
             ) : (
               <div className="global-search__empty">
                 <p>Nothing found for “{q}”.</p>
-                <button type="button" onClick={() => go(`/warehouses/item?code=${encodeURIComponent(q)}`)}>
+                <button type="button" onClick={() => go(`/item?code=${encodeURIComponent(q)}`)}>
                   <Gauge size={14} /> Look up item code {q.toUpperCase()}
                 </button>
               </div>
